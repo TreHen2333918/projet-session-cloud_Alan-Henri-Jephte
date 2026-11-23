@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "public": "out",
+    "public": "./",
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -14,6 +14,9 @@
     "indexes": "firestore.indexes.json"
   },
   "auth": {
-    "providers": {}
+    "providers": {
+      "anonymous": true,
+      "emailPassword": true
+    }
   }
 }
