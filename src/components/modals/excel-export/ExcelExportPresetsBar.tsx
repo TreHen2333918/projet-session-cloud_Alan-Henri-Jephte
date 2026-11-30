@@ -31,7 +31,7 @@ export function ExcelExportPresetsBar({
   return (
     <>
       <div className="excel-presets-bar">
-        <label htmlFor="excel-preset-select" style={{ fontWeight: 700, fontSize: "0.85rem", color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
+        <label htmlFor="excel-preset-select" style={{ fontWeight: 500, fontSize: "0.85rem", color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
           📌 Préréglage :
         </label>
         <select

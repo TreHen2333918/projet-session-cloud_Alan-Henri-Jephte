@@ -205,7 +205,7 @@ export function SalaryModal({ id, onClose, bump }: { id: string | null | undefin
               fontSize: "0.75rem",
               textTransform: "uppercase",
               color: "var(--text-muted)",
-              fontWeight: "bold"
+              fontWeight: 500
             }}
           >
             <div>Date d'effet</div>

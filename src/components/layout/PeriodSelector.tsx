@@ -105,7 +105,7 @@ export const PeriodSelector: React.FC = () => {
 
   return (
     <div className="period-selector-widget">
-      <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+      <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--text-secondary)" }}>
         Année financière :
       </span>
       <select
@@ -132,7 +132,7 @@ export const PeriodSelector: React.FC = () => {
         ))}
       </select>
 
-      <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-secondary)", marginLeft: "4px" }}>
+      <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--text-secondary)", marginLeft: "4px" }}>
         Trimestres :
       </span>
       <div className="quarter-toggles" style={{ display: "flex", gap: "6px" }}>

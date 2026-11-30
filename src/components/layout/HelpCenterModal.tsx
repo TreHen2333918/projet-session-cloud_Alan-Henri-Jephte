@@ -214,7 +214,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({ isOpen, onClos
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             {HELP_SECTIONS.map((sec, idx) => (
               <details key={idx} className="help-section" open={sec.open}>
-                <summary className="help-section-summary" style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", fontWeight: 600 }}>
+                <summary className="help-section-summary" style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", fontWeight: 500 }}>
                   <span>{sec.icon}</span>
                   <strong>{sec.title}</strong>
                 </summary>

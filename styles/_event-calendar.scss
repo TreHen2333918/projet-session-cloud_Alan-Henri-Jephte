@@ -28,7 +28,7 @@
   border: none;
   padding: 5px 12px;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -45,7 +45,7 @@
 }
 
 .event-calendar-month-label {
-  font-weight: 700;
+  font-weight: 400;
   font-size: 1.05rem;
   min-width: 180px;
   text-align: center;
@@ -69,7 +69,7 @@
   cursor: pointer;
   user-select: none;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text-secondary);
   background-color: var(--bg-main);
   transition: background-color 0.2s ease;
@@ -141,7 +141,7 @@
 }
 
 .event-calendar-day-header {
-  font-weight: 700;
+  font-weight: 400;
   font-size: 0.75rem;
   color: var(--text-muted);
   text-align: center;
@@ -216,7 +216,7 @@
 }
 
 .event-calendar-day-item-name {
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text-primary);
 }
 
@@ -228,7 +228,7 @@
 
 .event-calendar-cell-daynum {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text-secondary);
   margin-bottom: 2px;
 }
@@ -242,7 +242,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .event-calendar-event:hover {
@@ -294,7 +294,7 @@
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-float);
   padding: 10px 12px;
   font-size: 0.8rem;
   pointer-events: none;
@@ -305,7 +305,7 @@
 }
 
 .event-calendar-hover-preview-title {
-  font-weight: 700;
+  font-weight: 400;
   margin-bottom: 4px;
   color: var(--text-primary);
 }

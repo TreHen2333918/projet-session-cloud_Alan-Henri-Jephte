@@ -6,6 +6,9 @@
 
 body {
   font-family: var(--font-sans);
+  font-weight: 300;
+  font-feature-settings: "ss01" on, "tnum" on;
+  letter-spacing: -0.01em;
   background-color: var(--bg-main);
   color: var(--text-primary);
   display: flex;
@@ -109,7 +112,32 @@ body {
   text-align: center;
 }
 .bold {
-  font-weight: 700;
+  font-weight: 500;
+}
+
+/* Form controls don't inherit the page font by default. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-feature-settings: inherit;
+}
+
+/* Headings stay light, the system's signature; size carries the hierarchy, not weight. */
+h1,
+h2,
+h3 {
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+
+h4,
+h5,
+h6,
+strong,
+b {
+  font-weight: 500;
 }
 .font-mono {
   font-family: monospace;

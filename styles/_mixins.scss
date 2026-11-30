@@ -44,7 +44,7 @@
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
   min-width: $min-width;
   display: flex;
   flex-direction: column;
@@ -84,7 +84,7 @@
 
 @mixin accordion-summary {
   padding: 14px 18px;
-  font-weight: 600;
+  font-weight: 400;
   font-size: 0.92rem;
   color: var(--text-primary);
   cursor: pointer;

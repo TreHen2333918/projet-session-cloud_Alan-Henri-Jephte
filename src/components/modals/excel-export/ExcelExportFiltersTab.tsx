@@ -72,7 +72,7 @@ export function ExcelExportFiltersTab({
               </select>
             </div>
             <div>
-              <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-secondary)" }}>Trimestres :</span>
+              <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--text-secondary)" }}>Trimestres :</span>
               <div style={{ display: "flex", gap: 12, marginTop: 4 }}>
                 {[1, 2, 3, 4].map(q => (
                   <label key={q} style={{ fontSize: "0.85rem", cursor: "pointer" }}>

@@ -15,9 +15,9 @@
   height: 92vh;
   max-height: 92vh;
   background-color: var(--bg-card);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   z-index: 100;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-float);
   display: flex;
   flex-direction: column;
   opacity: 0;
@@ -38,12 +38,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-radius: 12px 12px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
 .drawer-title {
   font-size: 1.2rem;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .drawer-content {
@@ -88,7 +88,7 @@
   border-bottom: 2px solid transparent;
   color: var(--text-secondary);
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 400;
   cursor: pointer;
   transition: var(--transition-smooth);
 }
@@ -147,9 +147,7 @@
   background-color: var(--bg-card);
   z-index: 1100;
   border-radius: var(--radius-lg);
-  box-shadow:
-    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-    0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-float);
   width: 600px;
   max-width: 90vw;
   max-height: 90vh;
@@ -178,7 +176,7 @@
 
 .modal-title {
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .modal-content {

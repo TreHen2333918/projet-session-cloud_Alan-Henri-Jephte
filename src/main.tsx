@@ -1,5 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+// Inter Tight, the font of the .ds-stripe design system (styles/_ds-stripe.scss), bundled locally.
+import "@fontsource-variable/inter-tight";
 import { App } from "./App.tsx";
 import { AuthGate } from "./components/auth/AuthGate.tsx";
 import { logError } from "./utils/logger.ts";

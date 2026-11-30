@@ -176,7 +176,7 @@ export const BackupView: React.FC = () => {
             <svg viewBox="0 0 24 24" style={{ width: "32px", height: "32px", fill: isDragOver ? "var(--primary)" : "var(--text-secondary)", marginBottom: "8px", transition: "fill var(--transition-smooth)" }}>
               <path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z" />
             </svg>
-            <div style={{ fontSize: "0.85rem", fontWeight: 600, color: isDragOver ? "var(--primary)" : "var(--text-secondary)" }}>
+            <div style={{ fontSize: "0.85rem", fontWeight: 500, color: isDragOver ? "var(--primary)" : "var(--text-secondary)" }}>
               {isDragOver ? "Déposez votre fichier JSON ici" : "Sélectionnez ou déposez votre sauvegarde (.json)"}
             </div>
             <input ref={fileInputRef} type="file" id="json-file-input" style={{ display: "none" }} accept=".json" onChange={handleFileChange} />
@@ -192,7 +192,7 @@ export const BackupView: React.FC = () => {
           <div style={{ display: "flex", flexDirection: "column", gap: "12px", fontSize: "0.95rem" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid var(--border-color)", paddingBottom: "8px" }}>
               <span style={{ color: "var(--text-secondary)" }}>Dernière sauvegarde :</span>
-              <span style={{ fontWeight: 600 }}>
+              <span style={{ fontWeight: 500 }}>
                 {lastBackup ? `${formatLocalDateToFrench(lastBackup)} (${lastBackup})` : "Aucune sauvegarde effectuée"}
               </span>
             </div>

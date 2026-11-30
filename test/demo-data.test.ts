@@ -17,7 +17,7 @@ const data = JSON.parse(readFileSync(new URL("../demo/donnees-fictives.json", im
 
 test("the demo data passes the app's backup validation", () => {
   const result = validateBackupSchema(data);
-  assert.equal(result.valid, true, result.error);
+  assert.equal(result.valid, true, result.error ?? "");
 });
 
 test("every demo activity's distributions match the app's computed subtotal", () => {

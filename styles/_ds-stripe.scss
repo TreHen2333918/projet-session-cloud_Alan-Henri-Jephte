@@ -1,0 +1,283 @@
+/* Component layer of the "indigo-ink ledger" design system (tokens in _variables.scss). Loaded
+   last so it can restyle the shared components from the older stylesheets without rewriting them:
+   small squared buttons, light headings, hairline tables, flat cards, no hover lifts. */
+
+/* ---------- Page structure ---------- */
+.top-bar-title {
+  font-size: 26px;
+  line-height: 1.12;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+
+.view-container {
+  background-color: var(--bg-main);
+}
+
+.modal-title,
+.drawer-title {
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+
+/* Nothing moves on hover: depth comes from tint, never from lift. */
+.btn:hover,
+.btn-primary:hover,
+.stat-card:hover,
+.btn-reset-filters:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  box-shadow: none;
+}
+
+.btn-primary {
+  background-color: var(--ds-indigo);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background-color: var(--ds-indigo-hover);
+}
+
+.btn-secondary {
+  background-color: transparent;
+  color: var(--ds-indigo-text);
+  border: 1px solid var(--ds-lavender-border);
+}
+
+.btn-secondary:hover {
+  background-color: var(--ds-periwinkle);
+}
+
+.btn-icon {
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+}
+
+.btn-icon:hover {
+  background-color: var(--ds-periwinkle);
+  color: var(--ds-indigo-text);
+  border-color: var(--ds-lilac-border);
+}
+
+.btn:focus-visible,
+.btn-icon:focus-visible,
+.select-input:focus-visible,
+.quarter-toggle:focus-visible,
+.pill-toggle:focus-visible,
+.theme-toggle-btn:focus-visible,
+.stat-card-link:focus-visible,
+.attention-item:focus-visible {
+  outline: 2px solid var(--ds-indigo);
+  outline-offset: 2px;
+}
+
+/* Sidebar footer buttons: quiet text rows rather than boxed buttons. */
+.theme-toggle-btn {
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.theme-toggle-btn:hover {
+  background-color: var(--sidebar-hover-bg);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+/* Period toggles and form pills: hairline outline, indigo fill when selected. */
+.quarter-toggle,
+.pill-toggle {
+  background-color: var(--bg-card);
+  border-color: var(--border-color);
+  font-weight: 400;
+}
+
+.quarter-toggle:hover,
+.pill-toggle:hover {
+  background-color: var(--ds-periwinkle);
+  border-color: var(--ds-lilac-border);
+  color: var(--ds-indigo-text);
+}
+
+.quarter-toggle.active,
+.pill-toggle.active {
+  background-color: var(--ds-indigo);
+  border-color: var(--ds-indigo);
+  color: #ffffff;
+}
+
+.active-period-description {
+  font-weight: 400;
+  background-color: var(--bg-card);
+}
+
+/* ---------- Inputs ---------- */
+.select-input,
+.search-input {
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.search-input:focus,
+.select-input:focus {
+  border-color: var(--ds-indigo);
+  box-shadow: 0 0 0 3px rgba(83, 58, 253, 0.15);
+}
+
+/* ---------- Tables ---------- */
+th {
+  background-color: var(--bg-card);
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+}
+
+td {
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 300;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+tr:hover td {
+  background-color: var(--bg-main);
+}
+
+/* ---------- Dashboard (src/components/dashboard-view.tsx) ---------- */
+.ds-stripe {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.stats-grid {
+  gap: 16px;
+}
+
+.stat-card {
+  padding: 24px;
+  gap: 8px;
+}
+
+.stat-card-link:hover {
+  background-color: var(--bg-main);
+  border-color: var(--ds-lilac-border);
+}
+
+.stat-label {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.stat-value {
+  font-size: 40px;
+  line-height: 1.05;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.stat-desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.stat-link {
+  padding-top: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ds-indigo-text);
+}
+
+/* "À traiter": a ledger of outlined rows rather than coloured pills. The tone survives as a small
+   mark so an urgent row still reads as urgent without adding accent colours to the page. */
+.attention-card {
+  margin: 0;
+  padding: 24px;
+}
+
+.attention-item {
+  gap: 10px;
+  padding: 8px 14px;
+  background-color: transparent;
+  color: var(--ds-indigo-text);
+  border: 1px solid var(--ds-lilac-border);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.attention-item:hover {
+  background-color: var(--ds-periwinkle);
+  border-color: var(--ds-lavender-border);
+}
+
+.attention-item::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.attention-danger::before {
+  background-color: var(--danger);
+}
+
+.attention-warning::before {
+  background-color: var(--warning);
+}
+
+.attention-muted {
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+}
+
+.charts-grid {
+  gap: 16px;
+}
+
+.ds-stripe .charts-grid + .charts-grid {
+  margin-top: 0 !important; /* the wrapper's 24px gap replaces the inline 20px margins */
+}
+
+.chart-card {
+  padding: 24px;
+}
+
+.chart-header {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.chart-title {
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}

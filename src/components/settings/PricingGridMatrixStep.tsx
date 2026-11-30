@@ -27,7 +27,7 @@ export function PricingGridMatrixStep({
   return (
     <div style={{ position: "relative", padding: 14, border: "1px solid var(--border-color)", borderRadius: "var(--radius-md)", background: "var(--bg-card)" }}>
       <div className="distribution-header" style={{ marginBottom: 10 }}>
-        <span className="field-label" style={{ fontSize: "0.85rem", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
+        <span className="field-label" style={{ fontSize: "0.85rem", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
           <span
             style={{
               background: "var(--primary-light)",
@@ -39,7 +39,7 @@ export function PricingGridMatrixStep({
               alignItems: "center",
               justifyContent: "center",
               fontSize: "0.75rem",
-              fontWeight: "bold"
+              fontWeight: 500
             }}
           >
             3
@@ -99,7 +99,7 @@ export function PricingGridMatrixStep({
                       style={{
                         textAlign: "center",
                         fontSize: "0.8rem",
-                        fontWeight: 600,
+                        fontWeight: 500,
                         color: "var(--text-primary)",
                         padding: "10px 8px",
                         borderBottom: "2px solid var(--border-color)",
@@ -121,7 +121,7 @@ export function PricingGridMatrixStep({
                       style={{
                         whiteSpace: "nowrap",
                         padding: "12px 10px",
-                        fontWeight: 600,
+                        fontWeight: 500,
                         color: "var(--text-primary)",
                         borderBottom: "1px solid var(--border-color)",
                         cursor: p.details ? "help" : undefined

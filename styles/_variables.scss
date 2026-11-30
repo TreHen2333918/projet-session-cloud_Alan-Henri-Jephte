@@ -1,73 +1,107 @@
+/* Design system: "indigo-ink ledger". One font (Inter Tight, bundled in main.tsx), weight 300 for
+   text and headings and 400 for small UI labels, tabular numerals, 4px corners, no shadows (depth
+   comes from background tint and 1px hairlines), and indigo only for things you can act on.
+   The --ds-* tokens are the palette; the older app variables below are mapped onto them so every
+   component picks the system up without being rewritten. Status colours (success, danger,
+   warning) are kept because the activity states and reconciliation rely on them. */
 :root {
-  --font-sans: "Outfit", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-full: 9999px;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  --shadow-glow: 0 0 15px rgba(59, 130, 246, 0.15);
+  /* Palette */
+  --ds-indigo: #533afd;
+  --ds-indigo-hover: #4330e0;
+  --ds-indigo-text: #533afd; /* links and small action text: 6.1:1 on white */
+  --ds-ink: #061b31;
+  --ds-slate: #64748d;
+  --ds-steel: #50617a;
+  --ds-canvas: #ffffff;
+  --ds-mist: #f8fafd;
+  --ds-frost: #e5edf5;
+  --ds-lavender-border: #b9b9f9;
+  --ds-lilac-border: #d6d9fc;
+  --ds-periwinkle: #e8e9ff;
+  --ds-deep-violet: #182659;
+  --ds-font: "Inter Tight Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ds-radius: 4px;
 
-  --bg-main: #f8fafc;
-  --bg-card: #ffffff;
-  --bg-sidebar: #0f172a;
-  --border-color: #e2e8f0;
+  /* App variables mapped onto the palette */
+  --font-sans: var(--ds-font);
+  --transition-smooth: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  --radius-sm: var(--ds-radius);
+  --radius-md: var(--ds-radius);
+  --radius-lg: var(--ds-radius);
+  --radius-full: 9999px; /* tags and status pills only */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-glow: none;
+  /* Popovers and modals float over content, so they get a hairline ring instead of a shadow. */
+  --shadow-float: 0 0 0 1px var(--ds-frost);
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #6b7280; /* WCAG AA (4.5:1) against --bg-main and --bg-card */
-  --text-light: #f8fafc;
+  --bg-main: var(--ds-mist);
+  --bg-card: var(--ds-canvas);
+  --bg-sidebar: var(--ds-canvas);
+  --border-color: var(--ds-frost);
 
-  --primary: #3b82f6;
-  --primary-hover: #2563eb;
-  --primary-light: #eff6ff;
+  --text-primary: var(--ds-ink);
+  --text-secondary: var(--ds-steel);
+  --text-muted: var(--ds-slate);
+  --text-light: #f8fafd;
 
-  --success: #10b981;
-  --success-light: #ecfdf5;
-  --success-text: #065f46;
+  --sidebar-text: var(--ds-steel);
+  --sidebar-text-hover: var(--ds-ink);
+  --sidebar-hover-bg: var(--ds-mist);
+  --sidebar-active-bg: var(--ds-periwinkle);
+  --sidebar-active-text: var(--ds-indigo-text);
 
-  --danger: #ef4444;
-  --danger-light: #fef2f2;
-  --danger-text: #991b1b;
+  --primary: var(--ds-indigo);
+  --primary-hover: var(--ds-indigo-hover);
+  --primary-light: var(--ds-periwinkle);
 
-  --warning: #f59e0b;
-  --warning-light: #fffbeb;
-  --warning-text: #92400e;
+  --success: #108c5a;
+  --success-light: #e6f6ee;
+  --success-text: #0a5c3b;
 
-  --info: #8b5cf6;
-  --info-light: #f5f3ff;
-  --info-text: #5b21b6;
+  --danger: #d63a4c;
+  --danger-light: #fdecee;
+  --danger-text: #9b1c2c;
+
+  --warning: #d98a06;
+  --warning-light: #fff6e5;
+  --warning-text: #8a4b00;
+
+  --info: var(--ds-indigo);
+  --info-light: var(--ds-periwinkle);
+  --info-text: #3a24c9;
 }
 
 [data-theme="dark"] {
-  --bg-main: #090d16;
-  --bg-card: #111827;
-  --bg-sidebar: #0a0f1d;
-  --border-color: #1f2937;
+  --ds-indigo: #533afd;
+  --ds-indigo-hover: #6650ff;
+  --ds-indigo-text: #8b9dff; /* lighter indigo so links stay readable on navy (≈6:1) */
+  --ds-ink: #e5edf5;
+  --ds-slate: #8fa3bf;
+  --ds-steel: #a9b8cc;
+  --ds-canvas: #0b1a2c;
+  --ds-mist: #07111f;
+  --ds-frost: #1c2d45;
+  --ds-lavender-border: #3d3f8f;
+  --ds-lilac-border: #2b3566;
+  --ds-periwinkle: #1a2150;
+  --ds-deep-violet: #b9b9f9;
 
-  --text-primary: #f9fafb;
-  --text-secondary: #9ca3af;
-  --text-muted: #8b95a5; /* WCAG AA (4.5:1) against --bg-main and --bg-card */
+  --bg-sidebar: var(--ds-mist);
+  --text-light: #e5edf5;
 
-  --primary: #3b82f6;
-  --primary-hover: #60a5fa;
-  --primary-light: rgba(59, 130, 246, 0.1);
+  --success: #2fbf84;
+  --success-light: rgba(47, 191, 132, 0.12);
+  --success-text: #5fd6a3;
 
-  --success: #10b981;
-  --success-light: rgba(16, 185, 129, 0.1);
-  --success-text: #34d399;
+  --danger: #f05b6c;
+  --danger-light: rgba(240, 91, 108, 0.12);
+  --danger-text: #ff8b98;
 
-  --danger: #f43f5e;
-  --danger-light: rgba(244, 63, 94, 0.1);
-  --danger-text: #fb7185;
+  --warning: #f2b13a;
+  --warning-light: rgba(242, 177, 58, 0.12);
+  --warning-text: #f7c76a;
 
-  --warning: #fbbf24;
-  --warning-light: rgba(251, 191, 36, 0.1);
-  --warning-text: #fcd34d;
-
-  --info: #a78bfa;
-  --info-light: rgba(167, 139, 250, 0.1);
-  --info-text: #c084fc;
+  --info-text: #a9b5ff;
 }
