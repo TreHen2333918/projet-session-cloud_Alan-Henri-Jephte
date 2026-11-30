@@ -17,6 +17,14 @@ import {
 import { getAppStateFromDb, saveAppStateToDb, saveSafetyBackupToDb, clearAllActivityVersionsFromDb } from "./db.ts";
 import { activitiesState } from "../activities-dom/activities-table-state.ts";
 
+// Called after every saveDatabase(). services/cloud-sync.ts registers its "send the changes to
+// Firestore" function here once the team sync starts — registered rather than imported, so this
+// module (and every test that loads it) doesn't pull in the Firestore SDK.
+let afterSaveHook: (() => void) | null = null;
+function setAfterSaveHook(hook: (() => void) | null): void {
+  afterSaveHook = hook;
+}
+
 // Free technical services (no fee): paid technical items (location de projecteur, piano à
 // queue, projecteur / équipement informatique) live in appState.settings.services instead, so
 // their amounts stay modifiable from the Équipements settings tab.
@@ -311,6 +319,12 @@ async function saveDatabase(): Promise<boolean> {
     lastSaveFailed = true;
     success = false;
   }
+  // Share the change with the team (no hook until the cloud sync has started, e.g. in tests).
+  try {
+    afterSaveHook?.();
+  } catch (e) {
+    logError("state", "synchronisation avec l'équipe", e);
+  }
   checkBackupReminder();
   scheduleAutoBackupWrite();
   notifyAppStateChange();
@@ -359,6 +373,7 @@ export {
   seedDatabase,
   saveDatabase,
   saveDatabaseOrRollback,
+  setAfterSaveHook,
   subscribeAppState,
   notifyAppStateChange,
   useAppState

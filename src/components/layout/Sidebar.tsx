@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { useAppState, saveDatabaseOrRollback } from "../../state/state.ts";
 import { getTheme, setTheme } from "../../state/settings-repository.ts";
 import { getCurrentUserRole, canAccessView } from "../../state/permissions.ts";
+import { getSignedInEmail, signOut } from "../../services/auth.ts";
 import logoUrl from "../../assets/logo.png";
 
 interface SidebarProps {
@@ -21,9 +22,9 @@ export const NAV_ITEMS = [
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView, onOpenHelp }) => {
   const theme = useAppState(s => s.settings.theme || "dark");
-  // Every real user is "full_access" today (no login yet), so this filter is a no-op in
-  // practice — see state/permissions.ts.
+  // Views allowed for the signed-in user's role (from /members/{uid}) — see state/permissions.ts.
   const visibleNavItems = NAV_ITEMS.filter(item => canAccessView(item.id, getCurrentUserRole()));
+  const signedInEmail = getSignedInEmail();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -113,6 +114,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView, onO
           </svg>
           <span style={{ marginLeft: "8px" }}>Centre d'aide / Manuel</span>
         </button>
+
+        <button
+          type="button"
+          className="theme-toggle-btn"
+          style={{ width: "100%", justifyContent: "flex-start" }}
+          onClick={() => void signOut()}
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M10.09 15.59 11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z" />
+          </svg>
+          <span style={{ marginLeft: "8px" }}>Se déconnecter</span>
+        </button>
+        {signedInEmail && (
+          <div className="sidebar-user" title={signedInEmail}>
+            {signedInEmail}
+          </div>
+        )}
       </div>
     </aside>
   );

@@ -14,22 +14,30 @@
 
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 export default function init() {
     // Collez ici la configuration de VOTRE projet, à la place des À_REMPLACER.
     const firebaseConfig = {
-        apiKey: "AIzaSyBP71PkGHaEWyWlMP-552_Y7a9056kPOW0",
-        authDomain: "projet-final-cloud.firebaseapp.com",
-        projectId: "projet-final-cloud",
-        storageBucket: "projet-final-cloud.firebasestorage.app",
-        messagingSenderId: "489924662291",
-        appId: "1:489924662291:web:e54c1cdb24e9cb4f44dbe6"
+        apiKey: "AIzaSyCEJIenA1EtHIAH4XUnZ8BZJslw6uS0r5c",
+        authDomain: "outil-marie.firebaseapp.com",
+        projectId: "outil-marie",
+        storageBucket: "outil-marie.firebasestorage.app",
+        messagingSenderId: "1065973811294",
+        appId: "1:1065973811294:web:ea2354cfb5b94d4c9e0ccf"
     };
 
     // init() est appelée par plusieurs composants. initializeApp() deux fois
     // lève une erreur : on réutilise l'app déjà créée si elle existe.
-    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    const isNew = getApps().length === 0;
+    const app = isNew ? initializeApp(firebaseConfig) : getApp();
 
-    return { auth: getAuth(app), db: getFirestore(app) };
+    // Cache local persistant (IndexedDB) partagé entre onglets : l'application reste utilisable
+    // hors ligne, et les écritures faites hors ligne sont envoyées au retour du réseau.
+    // initializeFirestore() ne peut être appelé qu'une fois par app, d'où le getFirestore() sinon.
+    const db = isNew
+        ? initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
+        : getFirestore(app);
+
+    return { auth: getAuth(app), db };
 }

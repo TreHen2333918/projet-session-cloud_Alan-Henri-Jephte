@@ -39,6 +39,118 @@
   color: var(--text-muted);
 }
 
+/* KPI cards that open the list behind the number */
+.stat-card-link {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+.stat-card-link:focus-visible,
+.attention-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.stat-link {
+  margin-top: auto;
+  font-size: 0.8rem;
+  font-weight: 600;
+  /* --primary-hover, not --primary: #3b82f6 on white is ~3.7:1, under AA for small text */
+  color: var(--primary-hover);
+}
+
+/* "À traiter" strip under the KPIs */
+.attention-card {
+  @include card-surface;
+  padding: 20px 24px;
+  margin: 20px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.attention-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.attention-header .chart-title {
+  margin: 0;
+}
+
+.attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.attention-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+
+.attention-item:hover {
+  border-color: currentColor;
+}
+
+.attention-danger {
+  background-color: var(--danger-light);
+  color: var(--danger-text);
+}
+
+.attention-warning {
+  background-color: var(--warning-light);
+  color: var(--warning-text);
+}
+
+.attention-info {
+  background-color: var(--info-light);
+  color: var(--info-text);
+}
+
+.attention-muted {
+  background-color: transparent;
+  border-color: var(--border-color);
+  color: var(--text-secondary);
+}
+
+.attention-empty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.chart-empty {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
 .charts-grid {
   display: grid;
   grid-template-columns: 2fr 1fr;

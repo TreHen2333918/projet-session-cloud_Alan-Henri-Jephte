@@ -1,18 +1,45 @@
-rules_version='2'
+rules_version = '2';
 
+// Accès réservé aux membres de l'équipe.
+//
+// Une personne est membre quand un document /members/{uid} existe pour son compte Firebase Auth,
+// avec un champ "role" :
+//   - "full_access"    : lecture et écriture partout (les rôles de src/state/permissions.ts)
+//   - "dashboard_only" : lecture seule
+//
+// Les documents /members se créent à la main dans la console Firebase (Firestore > members >
+// document dont l'ID est l'UID de l'utilisateur, visible dans Authentication). Aucun client ne peut
+// s'ajouter lui-même : un compte connecté (même anonyme) qui n'est pas membre n'a accès à rien.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      // This rule allows anyone with your database reference to view, edit,
-      // and delete all data in your database. It is useful for getting
-      // started, but it is configured to expire after 30 days because it
-      // leaves your app open to attackers. At that time, all client
-      // requests to your database will be denied.
-      //
-      // Make sure to write security rules for your app before that time, or
-      // else all client requests to your database will be denied until you
-      // update your rules.
-      allow read, write: if request.time < timestamp.date(2026, 11, 17);
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function memberDoc() {
+      return /databases/$(database)/documents/members/$(request.auth.uid);
+    }
+
+    function isMember() {
+      return isSignedIn() && exists(memberDoc());
+    }
+
+    function canWrite() {
+      return isMember() && get(memberDoc()).data.role == "full_access";
+    }
+
+    // Chacun peut lire sa propre fiche de membre (pour connaître son rôle), mais personne ne
+    // peut la créer ni la modifier depuis l'application.
+    match /members/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Toutes les autres données de l'application (activités, configuration, rapprochement...).
+    match /{collection}/{document=**} {
+      allow read: if collection != "members" && isMember();
+      allow write: if collection != "members" && canWrite();
     }
   }
 }

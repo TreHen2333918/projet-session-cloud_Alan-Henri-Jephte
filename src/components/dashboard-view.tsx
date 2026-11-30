@@ -23,8 +23,48 @@ import { Chart, type ChartConfiguration } from "chart.js/auto";
 import { getFiscalYear, getQuarterNumber, getQuarter, useAppState, getSelectedYear, getSelectedQuarters } from "../state/state.ts";
 import { getActivities } from "../state/activities-repository.ts";
 import { getReservationRoomLabel, formatCurrency } from "../utils/utils.ts";
-import { computeDashboardStats, computeEmployeeStats, computeJobsYearlyHours } from "../dashboard.ts";
+import { computeDashboardStats, computeEmployeeStats, computeJobsYearlyHours, computeAttentionCounts, formatPeriodLabel } from "../dashboard.ts";
 import { reconciliationState } from "../services/reconciliation.ts";
+import { setCurrentView } from "../state/view-state.ts";
+import { saveUiState } from "../state/ui-state.ts";
+
+// Opens the activity log with only the given filters applied. ActivitiesView reads its filters from
+// the saved UI state when it mounts (see its localStorage effect), so presetting that slice before
+// switching views is enough.
+function openActivities(filters: { statuses?: string[]; clientTypes?: string[] } = {}) {
+  try {
+    const raw = localStorage.getItem("outil_marie_ui_state");
+    const existing = raw ? JSON.parse(raw) : {};
+    localStorage.setItem(
+      "outil_marie_ui_state",
+      JSON.stringify({
+        ...existing,
+        activities: {
+          ...(existing.activities || {}),
+          search: "",
+          filterSalles: [],
+          filterClientTypes: filters.clientTypes || [],
+          filterStatuses: filters.statuses || [],
+          page: 1
+        }
+      })
+    );
+  } catch {
+    // Storage unavailable: still navigate, just without the preset filter.
+  }
+  setCurrentView("activities");
+}
+
+function openReconciliation(filter: string) {
+  reconciliationState.filter = filter;
+  reconciliationState.page = 1;
+  saveUiState();
+  setCurrentView("validation");
+}
+
+function plural(n: number, singular: string, pluralForm: string) {
+  return `${n} ${n > 1 ? pluralForm : singular}`;
+}
 
 function buildQuarterlyRevenuesConfig(textColor: string, gridColor: string): ChartConfiguration<"bar"> {
   const quarterlySums: Record<string, number> = {
@@ -90,12 +130,9 @@ function buildSalleShareConfig(isDark: boolean, textColor: string): ChartConfigu
     roomSums[rName] = (roomSums[rName] || 0) + sumDist;
   });
 
+  // No placeholder slice when empty: DashboardView renders an empty state instead of this chart.
   const roomLabels = Object.keys(roomSums);
   const roomData = Object.values(roomSums);
-  if (roomLabels.length === 0) {
-    roomLabels.push("Aucune donnée");
-    roomData.push(1);
-  }
 
   return {
     type: "doughnut",
@@ -217,35 +254,92 @@ export function DashboardView() {
     ? computeEmployeeStats(selectedEmployeeId, getActivities(), getSelectedYear(), getSelectedQuarters(), salaries)
     : null;
 
+  const period = formatPeriodLabel(state.selected_year, state.selected_quarters);
+  const glImported = reconciliationState.results.length > 0;
+  const attention = computeAttentionCounts(state.activities, state.selected_year, state.selected_quarters, reconciliationState.results);
+  // Same activities the room doughnut sums (see buildSalleShareConfig); with none, show an empty
+  // state instead of a chart.
+  const hasRoomRevenue = state.activities.some(act => {
+    if (act.deleted || act.name.trim() === "") return false;
+    const q = getQuarterNumber(act.date_start);
+    return (
+      getFiscalYear(act.date_start) === state.selected_year &&
+      q !== null &&
+      state.selected_quarters.includes(q) &&
+      act.distributions.some((d: { amount: number }) => d.amount !== 0)
+    );
+  });
+
+  const attentionItems = [
+    { count: attention.drafts, text: plural(attention.drafts, "brouillon à compléter", "brouillons à compléter"), tone: "danger", onClick: () => openActivities({ statuses: ["brouillon"] }) },
+    { count: attention.awaitingClient, text: plural(attention.awaitingClient, "soumission en attente du client", "soumissions en attente du client"), tone: "warning", onClick: () => openActivities({ statuses: ["soumise"] }) },
+    { count: attention.glDiff, text: plural(attention.glDiff, "écart de montant avec le GL", "écarts de montant avec le GL"), tone: "danger", onClick: () => openReconciliation("diff") },
+    { count: attention.glUnlogged, text: plural(attention.glUnlogged, "saisie absente du GL", "saisies absentes du GL"), tone: "warning", onClick: () => openReconciliation("unlogged") },
+    { count: attention.glUnentered, text: plural(attention.glUnentered, "écriture du GL non saisie", "écritures du GL non saisies"), tone: "info", onClick: () => openReconciliation("unentered") }
+  ].filter(item => item.count > 0);
+
   return (
     <>
       <div className="stats-grid">
-        <div className="stat-card">
-          <span className="stat-label">Revenus totaux saisis</span>
+        <button type="button" className="stat-card stat-card-link" onClick={() => openActivities()}>
+          <span className="stat-label">Revenus saisis</span>
           <span className="stat-value">{formatCurrency(stats.totalRevenue)}</span>
-          <span className="stat-desc">Calculés sur toutes les activités</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">Montant théorique interne</span>
+          <span className="stat-desc">Activités de la période · {period}</span>
+          <span className="stat-link">Voir les activités →</span>
+        </button>
+        <button type="button" className="stat-card stat-card-link" onClick={() => openActivities({ clientTypes: ["interne"] })}>
+          <span className="stat-label">Valeur des salles internes</span>
           <span className="stat-value">{formatCurrency(stats.totalInternalFree)}</span>
-          <span className="stat-desc">Valeur théorique des tarifs de salle</span>
-        </div>
-        <div className="stat-card">
+          <span className="stat-desc">Tarif des salles prêtées aux clients internes · {period}</span>
+          <span className="stat-link">Voir les activités internes →</span>
+        </button>
+        <button type="button" className="stat-card stat-card-link" onClick={() => openActivities()}>
           <span className="stat-label">Nombre d'activités</span>
           <span className="stat-value">{stats.filledCount}</span>
-          <span className="stat-desc">Activités au trimestre courant</span>
-        </div>
-        <div className="stat-card">
+          <span className="stat-desc">Activités nommées · {period}</span>
+          <span className="stat-link">Voir les activités →</span>
+        </button>
+        <button type="button" className="stat-card stat-card-link" onClick={() => openReconciliation("all")}>
           <span className="stat-label">Taux de rapprochement</span>
-          <span className="stat-value">{stats.reconciliationRate}%</span>
-          <span className="stat-desc">Conformité avec le Grand Livre</span>
-        </div>
+          <span className="stat-value">{glImported ? `${stats.reconciliationRate}%` : "—"}</span>
+          <span className="stat-desc">{glImported ? `Saisies conformes au Grand Livre · ${period}` : "Aucun Grand Livre importé pour cette période"}</span>
+          <span className="stat-link">{glImported ? "Voir le rapprochement →" : "Importer le Grand Livre →"}</span>
+        </button>
       </div>
+
+      <section className="attention-card" aria-labelledby="attention-title">
+        <div className="attention-header">
+          <h2 id="attention-title" className="chart-title">À traiter</h2>
+          <span className="stat-desc">{period}</span>
+        </div>
+        {attentionItems.length === 0 && glImported ? (
+          <p className="attention-empty">Rien à traiter pour cette période.</p>
+        ) : (
+          <ul className="attention-list">
+            {attentionItems.map(item => (
+              <li key={item.text}>
+                <button type="button" className={`attention-item attention-${item.tone}`} onClick={item.onClick}>
+                  {item.text}
+                  <span aria-hidden="true">→</span>
+                </button>
+              </li>
+            ))}
+            {!glImported && (
+              <li>
+                <button type="button" className="attention-item attention-muted" onClick={() => openReconciliation("all")}>
+                  Importer le Grand Livre pour vérifier le rapprochement
+                  <span aria-hidden="true">→</span>
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
+      </section>
 
       <div className="charts-grid">
         <div className="chart-card">
           <div className="chart-header">
-            <span className="chart-title">Revenus trimestriels réels</span>
+            <span className="chart-title">Revenus par trimestre · année {state.selected_year}</span>
           </div>
           <div className="chart-container">
             <canvas ref={quarterlyRef} />
@@ -253,18 +347,27 @@ export function DashboardView() {
         </div>
         <div className="chart-card">
           <div className="chart-header">
-            <span className="chart-title">Répartition des revenus par salle</span>
+            <span className="chart-title">Revenus par salle · {period}</span>
           </div>
-          <div className="chart-container">
-            <canvas ref={salleRef} />
-          </div>
+          {hasRoomRevenue ? (
+            <div className="chart-container">
+              <canvas ref={salleRef} />
+            </div>
+          ) : (
+            <div className="chart-empty">
+              <p>Aucun revenu saisi pour cette période.</p>
+              <button type="button" className="btn btn-secondary" onClick={() => openActivities()}>
+                Ouvrir les activités
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="charts-grid" style={{ gridTemplateColumns: "1fr", marginTop: "20px" }}>
         <div className="chart-card" style={{ minHeight: 320 }}>
           <div className="chart-header">
-            <span className="chart-title">Volume des revenus par compte de Grand Livre (Top Comptes)</span>
+            <span className="chart-title">Principaux comptes du Grand Livre par revenus · {period}</span>
           </div>
           <div className="chart-container">
             <canvas ref={accountsRef} />

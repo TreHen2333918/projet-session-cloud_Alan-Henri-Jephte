@@ -92,8 +92,66 @@ test("shows the reconciliation rate computed from reconciliationState.results", 
 });
 
 test("renders one canvas per chart (quarterly revenue, room share, accounts volume)", () => {
+  setAppState(baseState({ activities: [activity({ distributions: [{ amount: 100 }] })] }));
   const { container } = render(<DashboardView />);
   assert.equal(container.querySelectorAll("canvas").length, 3);
+});
+
+test("shows an empty state instead of the room chart when the period has no revenue", () => {
+  const { container, getByText } = render(<DashboardView />);
+  assert.equal(container.querySelectorAll("canvas").length, 2);
+  getByText("Aucun revenu saisi pour cette période.");
+});
+
+test("shows '—' and an import prompt instead of 0% when no Grand Livre is imported", () => {
+  const { container, getByText } = render(<DashboardView />);
+  const values = Array.from(container.querySelectorAll(".stat-value")).map(el => el.textContent);
+  assert.equal(values[3], "—");
+  getByText("Importer le Grand Livre pour vérifier le rapprochement");
+});
+
+test("KPI descriptions name the selected period", () => {
+  setAppState(baseState({ selected_quarters: [1, 2] }));
+  const { container } = render(<DashboardView />);
+  const descs = Array.from(container.querySelectorAll(".stats-grid .stat-desc")).map(el => el.textContent);
+  assert.match(descs[0]!, /T1–T2 2025-2026/);
+});
+
+test("'À traiter' lists drafts, waiting submissions and GL issues, and hides zero counts", () => {
+  setAppState(
+    baseState({
+      activities: [
+        activity({ id: "a1", state: "brouillon" }),
+        activity({ id: "a2", state: "brouillon" }),
+        activity({ id: "a3", state: "soumise" }),
+        activity({ id: "a4", state: "facturee" }),
+        activity({ id: "a5", state: "brouillon", date_start: "2024-08-01" }) // other fiscal year
+      ]
+    })
+  );
+  reconciliationState.results = [{ status: "valid" }, { status: "diff" }];
+
+  const { container, getByText } = render(<DashboardView />);
+  getByText("2 brouillons à compléter");
+  getByText("1 soumission en attente du client");
+  getByText("1 écart de montant avec le GL");
+  const items = Array.from(container.querySelectorAll(".attention-item")).map(el => el.textContent);
+  assert.equal(items.length, 3);
+});
+
+test("clicking a draft count opens the activity log filtered on drafts", () => {
+  setAppState(baseState({ activities: [activity({ state: "brouillon" })] }));
+  const { getByText } = render(<DashboardView />);
+  fireEvent.click(getByText("1 brouillon à compléter"));
+  const saved = JSON.parse(localStorage.getItem("outil_marie_ui_state")!);
+  assert.deepEqual(saved.activities.filterStatuses, ["brouillon"]);
+  assert.equal(saved.activities.page, 1);
+});
+
+test("shows 'Rien à traiter' when the GL is imported and nothing is pending", () => {
+  reconciliationState.results = [{ status: "valid" }];
+  const { getByText } = render(<DashboardView />);
+  getByText("Rien à traiter pour cette période.");
 });
 
 test("shows a prompt instead of employee stats when no salary is configured", () => {

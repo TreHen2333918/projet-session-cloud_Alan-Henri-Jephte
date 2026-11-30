@@ -1,0 +1,109 @@
+@use "mixins" as *;
+
+/* Login / access screens (src/components/auth/AuthGate.tsx) */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background-color: var(--bg-main);
+}
+
+.auth-card {
+  @include card-surface;
+  width: 100%;
+  max-width: 400px;
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+}
+
+.auth-logo {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.auth-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 20px;
+}
+
+.auth-text {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  margin: 0 0 20px;
+}
+
+.auth-message {
+  font-size: 0.85rem;
+  line-height: 1.4;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  margin: 0 0 16px;
+}
+
+.auth-error {
+  background-color: var(--danger-light);
+  color: var(--danger-text);
+}
+
+.auth-info {
+  background-color: var(--success-light);
+  color: var(--success-text);
+}
+
+.auth-submit {
+  width: 100%;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.auth-link {
+  display: block;
+  margin: 12px auto 0;
+  padding: 8px;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--primary-hover);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.auth-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.auth-loading {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+/* Signed-in user + sign out, in the sidebar footer */
+.sidebar-user {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  padding: 4px 4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { AuthGate } from "./components/auth/AuthGate.tsx";
 import { logError } from "./utils/logger.ts";
 import { showToast } from "./utils/utils.ts";
 import { loadDatabase } from "./state/state.ts";
@@ -31,7 +32,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (rootElement) {
     createRoot(rootElement).render(
       <React.StrictMode>
-        <App />
+        {/* App (and its one-time DOM wiring) only mounts once a team member is signed in. */}
+        <AuthGate>
+          <App />
+        </AuthGate>
       </React.StrictMode>
     );
   }
