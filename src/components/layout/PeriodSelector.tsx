@@ -97,17 +97,17 @@ export const PeriodSelector: React.FC = () => {
   }, [selectedYear, selectedQuarters]);
 
   const QUARTER_LABELS = [
-    { q: 1, label: "T1 (Juil - Sept)" },
-    { q: 2, label: "T2 (Oct - Déc)" },
-    { q: 3, label: "T3 (Jan - Mars)" },
-    { q: 4, label: "T4 (Avr - Juin)" }
+    { q: 1, label: "T1", months: "Juil - Sept" },
+    { q: 2, label: "T2", months: "Oct - Déc" },
+    { q: 3, label: "T3", months: "Jan - Mars" },
+    { q: 4, label: "T4", months: "Avr - Juin" }
   ];
 
   return (
     <div className="period-selector-widget">
-      <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+      <label htmlFor="top-fiscal-year" className="period-label" style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-secondary)" }}>
         Année financière :
-      </span>
+      </label>
       <select
         id="top-fiscal-year"
         className="select-input period-select"
@@ -132,11 +132,11 @@ export const PeriodSelector: React.FC = () => {
         ))}
       </select>
 
-      <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-secondary)", marginLeft: "4px" }}>
+      <span id="quarter-toggles-label" className="period-label" style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-secondary)", marginLeft: "4px" }}>
         Trimestres :
       </span>
-      <div className="quarter-toggles" style={{ display: "flex", gap: "6px" }}>
-        {QUARTER_LABELS.map(({ q, label }) => {
+      <div className="quarter-toggles" role="group" aria-labelledby="quarter-toggles-label" style={{ display: "flex", gap: "6px" }}>
+        {QUARTER_LABELS.map(({ q, label, months }) => {
           const isActive = selectedQuarters.includes(q);
           return (
             <button
@@ -144,6 +144,8 @@ export const PeriodSelector: React.FC = () => {
               type="button"
               className={`quarter-toggle ${isActive ? "active" : ""}`}
               data-q={q}
+              aria-pressed={isActive}
+              title={`${label} (${months})`}
               onClick={() => {
                 const prev = [...getSelectedQuarters()];
                 setSelectedQuarters(isActive ? getSelectedQuarters().filter(x => x !== q) : [...getSelectedQuarters(), q]);
@@ -157,6 +159,7 @@ export const PeriodSelector: React.FC = () => {
               }}
             >
               {label}
+              <span className="quarter-months"> ({months})</span>
             </button>
           );
         })}

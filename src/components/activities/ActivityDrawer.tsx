@@ -29,6 +29,7 @@ import { populateDropdowns } from "../../navigation.ts";
 
 let openDrawerSubscriber: ((id: string, calendarReturn?: any, initialTab?: string) => void) | null = null;
 let closeDrawerSubscriber: (() => void) | null = null;
+let renameDrawerSubscriber: ((oldId: string, newId: string) => void) | null = null;
 
 export function isActivityDrawerSubscribed(): boolean {
   return openDrawerSubscriber !== null;
@@ -43,6 +44,14 @@ export function triggerOpenActivityDrawer(id: string, calendarReturn: any = null
 export function triggerCloseActivityDrawer(): void {
   if (closeDrawerSubscriber) {
     closeDrawerSubscriber();
+  }
+}
+
+// The open activity changed number (a colleague saved an activity with the same number first —
+// see renameLocalActivity in state/state.ts): keep the drawer pointed at it under its new id.
+export function triggerRenameOpenActivity(oldId: string, newId: string): void {
+  if (renameDrawerSubscriber) {
+    renameDrawerSubscriber(oldId, newId);
   }
 }
 
@@ -142,9 +151,14 @@ export const ActivityDrawer: React.FC = () => {
       clearDrawerUiState();
     };
 
+    renameDrawerSubscriber = (oldId: string, newId: string) => {
+      setActivityId(current => (current === oldId ? newId : current));
+    };
+
     return () => {
       openDrawerSubscriber = null;
       closeDrawerSubscriber = null;
+      renameDrawerSubscriber = null;
     };
   }, []);
 

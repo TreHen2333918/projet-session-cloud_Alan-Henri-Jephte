@@ -359,7 +359,7 @@ export const ActivitiesView: React.FC = () => {
 
       {/* Table */}
       <div className="table-responsive">
-        <table>
+        <table className="activities-table">
           <thead>
             <tr>
               <th style={{ width: "22px", paddingLeft: "8px", paddingRight: "2px", textAlign: "center", verticalAlign: "middle" }}>

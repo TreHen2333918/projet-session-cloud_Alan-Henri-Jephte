@@ -1,4 +1,10 @@
 {
   "indexes": [],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "activityVersions",
+      "fieldPath": "activityData",
+      "indexes": []
+    }
+  ]
 }

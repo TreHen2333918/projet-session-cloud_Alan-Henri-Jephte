@@ -153,9 +153,16 @@ test("runExportToExcel builds ACTIVITÉS/SALLES sheets, filtering out activities
   // SUM formula rather than a plain number.
   const accountColIdx = 13; // 0-based: 13 header columns before the first account column
   assert.equal(bodyRows[0][accountColIdx], 150);
-  const totalCell = bodyRows[0][bodyRows[0].length - 1];
+  const totalCell = bodyRows[0][rows[0].indexOf("REVENUS TOTAL RÉÈL")];
   assert.equal(totalCell.t, "n");
   assert.match(totalCell.f, /^SUM\(/);
+
+  // Columns added after the original template: client category, month, hours, day/evening, billing.
+  const headers: string[] = rows[0];
+  assert.deepEqual(headers.slice(headers.indexOf("REVENUS TOTAL RÉÈL") + 1), ["CATÉGORIE DE CLIENT", "MOIS", "HEURES RÉSERVÉES", "JOUR / SOIR", "FACTURATION"]);
+  assert.equal(bodyRows[0][headers.indexOf("MOIS")], bodyRows[0][headers.indexOf("DATE DÉBUT")].slice(0, 7));
+  assert.ok(xlsx.sheetOrder.includes("PAR MOIS"));
+  assert.ok(xlsx.sheetOrder.includes("PAR CATÉGORIE"));
 
   assert.ok(xlsx.lastWriteFile);
   assert.match(xlsx.lastWriteFile!.filename, /^compta_marie_rapport_2025-2026_T1_/);
@@ -1035,3 +1042,53 @@ test("freezePanesXml patches a frozen pane into the sheet's sheetView, splitting
   assert.match(patched, /<selection pane="bottomRight" activeCell="E2" sqref="E2"\/><\/sheetView>/);
 });
 
+test("the PAR MOIS and PAR CATÉGORIE sheets group activities, hours and revenue", () => {
+  const xlsx = makeXlsxMock();
+  (globalThis as any).XLSX = xlsx;
+  appState.settings = baseSettings({
+    rooms: [{ name: "Salle A", pricing_grids: [{ id: "g", effective_date: "", parameters: [{ id: "p", name: "Tarif" }], client_types: [{ id: "ct-obnl", name: "OBNL" }], cells: [] }] }]
+  });
+  const slot = (date: string, start_time: string, end_time: string) => ({ date, start_time, end_time });
+  appState.activities = [
+    makeActivity({
+      id: "a1",
+      name: "Soirée",
+      date_start: "2025-08-01",
+      billed_at: "2025-08-10",
+      reservations: [{ room_name: "Salle A", tariff_id: "p::ct-obnl", slots: [slot("2025-08-01", "19:00", "22:00")] }],
+      distributions: [{ account_code: "892-0000-00-000", amount: 300 }]
+    }),
+    makeActivity({
+      id: "a2",
+      name: "Atelier",
+      date_start: "2025-08-20",
+      client_type: "interne",
+      reservations: [{ room_name: "Salle A", slots: [slot("2025-08-20", "09:00", "11:00")] }],
+      distributions: []
+    }),
+    makeActivity({
+      id: "a3",
+      name: "Colloque",
+      date_start: "2025-09-05",
+      client_type: "externe",
+      reservations: [{ room_name: "Salle A", slots: [slot("2025-09-05", "08:00", "16:00")] }],
+      distributions: [{ account_code: "892-0000-00-000", amount: 500 }]
+    })
+  ];
+  appState.selected_year = "2025-2026";
+  appState.selected_quarters = [1];
+
+  runExportToExcel(getExcelColName);
+
+  assert.deepEqual(xlsx.sheets["PAR MOIS"].data, [
+    ["MOIS", "ACTIVITÉS", "HEURES RÉSERVÉES", "HEURES DE JOUR", "HEURES DE SOIR", "HEURES FACTURÉES", "HEURES NON FACTURÉES", "REVENUS ($)"],
+    ["2025-08", 2, 5, 2, 3, 3, 2, 300],
+    ["2025-09", 1, 8, 8, 0, 0, 8, 500],
+    ["TOTAL", 3, 13, 10, 3, 3, 10, 800]
+  ]);
+  assert.deepEqual(xlsx.sheets["PAR CATÉGORIE"].data.slice(1), [
+    ["Externe", 1, 8, 0, 8, 500],
+    ["OBNL", 1, 3, 3, 0, 300],
+    ["Interne", 1, 2, 0, 2, 0]
+  ]);
+});

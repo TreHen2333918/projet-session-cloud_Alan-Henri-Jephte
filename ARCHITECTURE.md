@@ -1,9 +1,10 @@
 # Architecture
 
-Ce document complète le [README.md](README.md) (usage) avec une vue
-développeur : où vivent les données, comment l'app est structurée, et où en
-est la migration vers React. Il sert de point de départ pour le transfert du
-projet à l'équipe étudiante (version en ligne avec Firebase).
+Ce document complète le [README.md](README.md), qui décrit l'usage, avec une
+vue développeur : où vivent les données, comment l'app est structurée, et où en
+est la migration vers React. La version en ligne (Firebase Auth, Firestore,
+Hosting) est décrite au §1 bis. Les réglages à faire dans la console sont dans
+[ACTIONS_FIREBASE.md](ACTIONS_FIREBASE.md).
 
 ## 1. Couche de données (`src/state/`)
 
@@ -68,20 +69,83 @@ appState = {
   fichier hors de ce petit noyau n'importe `appState` pour lire ou écrire
   un champ précis.
 
-### Pour l'équipe Firebase
+## 1 bis. Version en ligne (Firebase)
 
-Le remplacement d'IndexedDB par Firestore demandera presque certainement de
-sortir d'un modèle "un seul blob" vers un document par activité, un document
-(ou une collection) par type de paramètre, etc. — `CURRENT_SCHEMA_VERSION`
-dans [store.ts](src/state/store.ts) existe déjà pour anticiper ça. Le travail
-se concentrera sur :
-1. Remplacer le contenu de `db.ts` (les fonctions `getAppStateFromDb` /
-   `saveAppStateToDb` / etc.) par des appels Firestore.
-2. Adapter `activities-repository.ts` / `settings-repository.ts` si le
-   découpage en documents distincts change leur signature (ex. passer d'un
-   `get()` synchrone à une lecture asynchrone/temps réel).
-3. Ajouter l'authentification (actuellement `src/state/permissions.ts`
-   simule un seul rôle "full_access" — pas de vrai login).
+Le modèle « un seul objet `appState` » n'a pas changé. Seule la persistance a
+été remplacée, comme prévu au §1.
+
+- **Connexion** : [AuthGate.tsx](src/components/auth/AuthGate.tsx) n'affiche
+  ni ne charge rien de l'app tant que personne n'est connecté. La connexion
+  passe par [LoginScreen.tsx](src/components/auth/LoginScreen.tsx), avec un
+  courriel et un mot de passe et sans inscription ;
+  [auth.ts](src/services/firebase/auth.ts) gère la connexion, la
+  réinitialisation et la déconnexion, qui vide le cache local. Il y a un seul
+  rôle : [permissions.ts](src/state/permissions.ts) donne toujours
+  `full_access`.
+- **Persistance** : une fois la personne connectée, AuthGate installe un
+  `CloudAdapter` dans [db.ts](src/state/db.ts) (`setCloudAdapter`). À partir de
+  là, `getAppStateFromDb` / `saveAppStateToDb`, l'historique de versions et
+  les décisions de rapprochement passent par Firestore au lieu d'IndexedDB.
+  Les sauvegardes de sécurité restent locales. Sans adaptateur (tests Node,
+  mode local), tout fonctionne comme avant.
+- **Découpage Firestore** : l'adaptateur est
+  [cloud-adapter.ts](src/services/firebase/cloud-adapter.ts), avec sa logique
+  pure dans [cloud-sync-core.ts](src/state/cloud-sync-core.ts), testée sans
+  Firebase. Les collections :
+  - `config/settings` : la configuration commune, écrite clé par clé ;
+  - `activities/{id}` : une activité par document, avec `_meta` (auteur,
+    heure du serveur, jeton de création) ;
+  - `activityVersions/{id}` : l'historique des versions ;
+  - `reconDecisions/{key}` : les décisions de rapprochement ;
+  - `users/{uid}` : les préférences (thème, favoris, période).
+
+  L'app continue de modifier `appState` puis d'appeler `saveDatabase()`.
+  L'adaptateur compare l'état avec la dernière synchronisation et n'écrit que
+  les documents modifiés. Un écouteur temps réel rapporte les changements des
+  collègues.
+- **Numéros d'activité** : deux personnes peuvent créer le même numéro en même
+  temps. Les règles refusent alors le second document (`createdToken`), et
+  l'app renumérote l'activité locale.
+- **État de synchronisation** : [sync-status.ts](src/state/sync-status.ts)
+  alimente la pastille
+  [SyncStatusPill.tsx](src/components/layout/SyncStatusPill.tsx).
+- **Mode local de développement** :
+  [session-mode.ts](src/services/firebase/session-mode.ts) ouvre l'app sur
+  IndexedDB, sans compte, avec `npm run dev` uniquement.
+- **Sécurité** : [firestore.rules](firestore.rules) n'accepte que les comptes
+  courriel et mot de passe, et chaque écriture doit porter le courriel de son
+  auteur et l'heure du serveur. La configuration Web
+  ([config.ts](src/services/firebase/config.ts)) n'est pas secrète.
+- **Hébergement** : Vite construit `dist/`, servi par Firebase Hosting
+  ([firebase.json](firebase.json)). GitHub Actions vérifie chaque push
+  ([ci.yml](.github/workflows/ci.yml)) et déploie `main`
+  ([firebase-hosting.yml](.github/workflows/firebase-hosting.yml)).
+
+### Écrans ajoutés ou revus pour les besoins du client
+
+- **Mobile** : [styles/_responsive.scss](styles/_responsive.scss), chargé en
+  dernier, adapte les écrans existants sous 60rem (tablette) et 40rem
+  (téléphone) sans toucher au bureau. Le menu devient un panneau coulissant
+  (`COMPACT_NAV_QUERY` dans [App.tsx](src/App.tsx)).
+- **Calendrier** : [calendar-entries.ts](src/services/calendar-entries.ts),
+  sans DOM, place chaque activité les jours où ses salles sont réservées.
+  [calendar-view.tsx](src/components/calendar-view.tsx) ajoute le filtre par
+  salle, mémorisé dans `localStorage`.
+- **Tableau de bord** : les calculs sont dans
+  [dashboard-insights.ts](src/services/dashboard-insights.ts), sans DOM et
+  testé. Il calcule les heures par créneau, le jour ou le soir, les statuts de
+  facturation, la catégorie de client, les filtres et les regroupements.
+  L'affichage est dans [dashboard-view.tsx](src/components/dashboard-view.tsx)
+  (filtres, barres segmentées, barres horizontales avec vue en tableau, sans
+  Chart.js), et ses styles dans
+  [styles/_dashboard-insights.scss](styles/_dashboard-insights.scss). Les
+  couleurs des graphiques sont les variables `--chart-*` de
+  [styles/_variables.scss](styles/_variables.scss), vérifiées en thème clair
+  et sombre.
+- **Exports** : [excel-export.ts](src/services/excel-export.ts) réutilise
+  `activityFigures()` du tableau de bord pour les nouvelles colonnes et les
+  feuilles « PAR MOIS » et « PAR CATÉGORIE ». Les deux affichent donc les
+  mêmes chiffres.
 
 ## 2. Migration React — ce qui est vivant, ce qui ne l'est pas
 
@@ -143,11 +207,15 @@ src/
     supporting-docs/     Documents justificatifs
   components/        Composants React
     activities/          Vue liste + tiroir (partiel, voir §2)
+    auth/                Connexion et chargement de la session (voir §1 bis)
     account-report/, backup/, layout/, modals/, settings/
   services/          Logique métier sans DOM
     backup/              Sauvegarde auto, restauration, diff, rappel
     contract-generator/  Génération du contrat Excel
-  state/             Couche de données (voir §1)
+    firebase/            Firebase : initialisation, Auth, adaptateur Firestore
+    calendar-entries.ts  Entrées du calendrier et filtre par salle
+    dashboard-insights.ts  Calculs du tableau de bord (aussi utilisés par l'export)
+  state/             Couche de données (voir §1 et §1 bis)
   types/             Types partagés (Activity, ...)
   utils/             Fonctions utilitaires génériques
 ```

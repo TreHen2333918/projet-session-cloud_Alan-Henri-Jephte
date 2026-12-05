@@ -2,15 +2,22 @@
 
 Outil de gestion des activités, de la facturation et du rapprochement comptable.
 
-L'application fonctionne entièrement dans le navigateur : toutes les données
-(salles, personnel, tarifs, activités, réservations) sont conservées sur
-l'ordinateur (IndexedDB), sans serveur ni compte à créer.
+L'application est en ligne sur https://projet-final-cloud.web.app (Firebase
+Hosting). Toute l'équipe partage les mêmes données (salles, personnel, tarifs,
+activités, réservations), rangées dans une base Firestore et mises à jour en
+temps réel sur chaque poste.
+
+Les réglages à faire dans la console Firebase sont listés dans
+[ACTIONS_FIREBASE.md](ACTIONS_FIREBASE.md) : règles, comptes et déploiement.
 
 ## Démarrage
 
-1. Ouvrir l'application dans un navigateur **Chrome** ou **Edge** (voir la
-   section [Sauvegarde automatique](#sauvegarde-automatique-et-restauration)
-   ci-dessous — cette fonctionnalité ne fonctionne que sur ces navigateurs).
+1. Ouvrir l'adresse de l'application et se connecter avec son courriel et son
+   mot de passe. L'application ne propose pas d'inscription : la personne qui
+   administre le projet Firebase crée les comptes. « Mot de passe oublié »
+   envoie un lien de réinitialisation par courriel. Sur un poste partagé,
+   décocher « Se souvenir de moi » pour que la session se ferme avec le
+   navigateur.
 2. Les six sections principales sont accessibles depuis le menu de gauche ou
    avec les raccourcis clavier **Alt+1** à **Alt+6** :
 
@@ -22,6 +29,70 @@ l'ordinateur (IndexedDB), sans serveur ni compte à créer.
    | Alt+4     | Rapport de compte     |
    | Alt+5     | Configuration         |
    | Alt+6     | Sauvegarde            |
+
+## Travail en équipe
+
+- **Accès simultané** : chaque modification est enregistrée sur le serveur et
+  apparaît chez les collègues en quelques secondes. Une pastille en haut de
+  l'écran indique l'état : « Synchronisé », « Enregistrement… », « Hors ligne »
+  ou « Erreur de synchronisation ».
+- **Coupure réseau** : l'application reste utilisable. Les modifications
+  partent au retour de la connexion.
+- **Déconnexion** (bas du menu) : les données copiées sur l'ordinateur sont
+  effacées. Si des modifications n'ont pas encore atteint le serveur,
+  l'application le signale avant de déconnecter.
+- **Un seul rôle** : toute personne connectée a accès à toutes les données.
+
+## Sur téléphone et tablette
+
+L'application s'adapte aux petits écrans :
+
+- le menu s'ouvre avec le bouton en haut à gauche ;
+- la liste des activités garde les colonnes essentielles (le reste est dans la
+  fiche) ;
+- la fiche d'une activité, le calendrier et les fenêtres occupent tout l'écran ;
+- les tableaux trop larges défilent sur le côté.
+
+## Calendrier
+
+Le bouton Calendrier affiche les activités les jours où leurs salles sont
+réservées, en vue jour, semaine, mois ou liste. Le bouton « Salles » au-dessus
+de la grille filtre sur une ou plusieurs salles, et ce choix reste mémorisé sur
+l'ordinateur. Chaque entrée indique l'heure, les salles et la personne
+responsable.
+
+## Tableau de bord
+
+Le tableau de bord (Alt+1) donne les chiffres de gestion sans passer par Excel.
+
+- **Filtres**, sur une seule ligne :
+  - période : les trimestres choisis en haut de l'écran, un mois ou des dates ;
+  - jour ou soir (le soir commence à 17 h par défaut, réglable) ;
+  - département, catégorie de client et salle.
+- **Heures facturées et non facturées** : les heures non facturées se
+  répartissent en « À facturer », « Non confirmées » et « Sans frais ».
+- **Jour ou soir** : les heures réservées de jour et de soir.
+- **Répartition** en barres horizontales, mesurée en heures, en activités ou
+  en revenus : par mois, par département, par catégorie de client, par salle,
+  et revenus par compte du grand livre. Chaque graphique peut aussi s'afficher
+  en tableau.
+- **Personnel** : temps et montants par poste et par employé.
+
+Les définitions retenues (heures comptées, seuil du soir, statuts de
+facturation, catégorie de client) sont décrites dans
+[ACTIONS_FIREBASE.md](ACTIONS_FIREBASE.md#10-définitions-du-tableau-de-bord-à-faire-valider)
+et restent à valider avec les services communautaires.
+
+## Exports Excel
+
+L'export du journal des activités ajoute, en options cochées par défaut :
+
+- les colonnes catégorie de client, mois, heures réservées, jour ou soir et
+  facturation ;
+- les heures de début et de fin, à cocher ;
+- deux feuilles : « PAR MOIS » (activités, heures de jour et de soir, heures
+  facturées et non facturées, revenus par mois) et « PAR CATÉGORIE » (mêmes
+  totaux par catégorie de client).
 
 ## Configuration initiale
 
@@ -43,6 +114,12 @@ en vigueur, sans perdre les taux précédents (utile pour les activités déjà
 passées).
 
 ## Sauvegarde automatique et restauration
+
+Dans la version en ligne, les données vivent dans la base partagée. Les
+sauvegardes ci-dessous restent un filet de sécurité, gardé sur l'ordinateur.
+C'est aussi par une sauvegarde JSON qu'on importe les données de l'ancienne
+version, qui fonctionnait sans serveur (voir
+[ACTIONS_FIREBASE.md](ACTIONS_FIREBASE.md), section 6).
 
 L'application utilise la **File System Access API** du navigateur pour
 sauvegarder automatiquement les données dans un fichier choisi par
@@ -91,13 +168,23 @@ tous les cas comme filet de sécurité.
 
 ```bash
 npm install
-npm run dev        # serveur de développement
+npm run dev        # serveur de développement (http://localhost:5173)
 npm run build       # build de production
 npm test             # suite de tests
 npm run test:coverage # couverture de tests
 npm run typecheck    # vérification des types
 npm run lint          # analyse statique
 ```
+
+En développement seulement, l'écran de connexion propose un **mode local**.
+Il ouvre l'application sur les données du navigateur (IndexedDB), sans compte
+ni accès à Firebase, ce qui permet de travailler sur l'interface sans toucher
+aux données réelles. Ce mode n'existe pas dans la version publiée.
+
+Déploiement : `npm run deploy:hosting` (site) et `npm run deploy:rules` (règles
+et index Firestore). Le site se déploie aussi automatiquement à chaque push sur
+`main`, par GitHub Actions. Le secret nécessaire est décrit dans
+[ACTIONS_FIREBASE.md](ACTIONS_FIREBASE.md).
 
 Voir [test/SMOKE_TEST_CHECKLIST.md](test/SMOKE_TEST_CHECKLIST.md) pour la
 liste de vérifications manuelles à effectuer avant de fusionner sur `main`.

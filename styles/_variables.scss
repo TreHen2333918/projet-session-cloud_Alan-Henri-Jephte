@@ -39,6 +39,28 @@
   --info: #8b5cf6;
   --info-light: #f5f3ff;
   --info-text: #5b21b6;
+
+  /* Ajouts (connexion, synchronisation, mobile) : mêmes teintes que l'existant, contrastes AA. */
+  --sidebar-text-muted: #94a3b8;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --action-bg: #2563eb; /* texte blanc 5,2:1, contrairement à --primary (3,7:1) */
+  --action-bg-hover: #1d4ed8;
+  --on-action: #ffffff;
+  --link: #1d4ed8;
+  --focus-ring: #2563eb;
+  --overlay: rgba(2, 6, 23, 0.55);
+  /* Graphiques du tableau de bord (palette validée : daltonisme et contraste, clair et sombre). */
+  --chart-bar: #3b82f6;
+  --chart-axis: #cbd5e1;
+  --chart-billed: #3b82f6;
+  --chart-to-bill: #f47230;
+  --chart-unconfirmed: #00b894;
+  --chart-free: #f2a600;
+  --chart-day: #84b9f3;
+  --chart-evening: #2370cd;
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
 [data-theme="dark"] {
@@ -70,4 +92,15 @@
   --info: #a78bfa;
   --info-light: rgba(167, 139, 250, 0.1);
   --info-text: #c084fc;
+
+  --link: #93c5fd;
+  --focus-ring: #60a5fa;
+  --overlay: rgba(0, 0, 0, 0.65);
+
+  --chart-axis: #374151;
+  --chart-to-bill: #e76624;
+  --chart-unconfirmed: #00a888;
+  --chart-free: #d28e05;
+  --chart-day: #9dc8f7;
+  --chart-evening: #338ced;
 }

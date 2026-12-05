@@ -3,13 +3,17 @@ import { GlobalSearch } from "./GlobalSearch.tsx";
 import { QuickAccess } from "./QuickAccess.tsx";
 import { PeriodSelector } from "./PeriodSelector.tsx";
 import { NAV_ITEMS } from "./Sidebar.tsx";
+import { SyncStatusPill } from "./SyncStatusPill.tsx";
 
 interface HeaderProps {
   currentView: string;
   onSelectView: (view: string) => void;
+  /** Small screens: the sidebar is a slide-in panel opened by the menu button. */
+  navOpen?: boolean;
+  onToggleNav?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView }) => {
+export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView, navOpen = false, onToggleNav }) => {
   const currentLabel = React.useMemo(() => {
     const item = NAV_ITEMS.find(n => n.id === currentView);
     return item ? item.label : "Application";
@@ -19,10 +23,25 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView }) => 
     <header className="top-bar">
       {/* Row 1: View Title on Left, Global Search & Quick Access on Right */}
       <div className="top-bar-row">
-        <h1 id="view-title" className="top-bar-title" style={{ margin: 0 }}>
-          {currentLabel}
-        </h1>
+        <div className="top-bar-heading">
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-controls="app-sidebar"
+            aria-expanded={navOpen}
+            aria-label="Menu principal"
+            onClick={onToggleNav}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
+            </svg>
+          </button>
+          <h1 id="view-title" className="top-bar-title" style={{ margin: 0 }}>
+            {currentLabel}
+          </h1>
+        </div>
         <div className="top-bar-actions" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <SyncStatusPill />
           <GlobalSearch onSelectView={onSelectView} />
           <QuickAccess onSelectView={onSelectView} />
         </div>

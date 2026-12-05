@@ -1,0 +1,51 @@
+# Déploiement sur Firebase Hosting (https://projet-final-cloud.web.app).
+# - push sur main      -> mise en ligne (canal "live")
+# - pull request       -> canal de prévisualisation temporaire (lien ajouté en commentaire)
+#
+# Nécessite le secret GitHub FIREBASE_SERVICE_ACCOUNT_PROJET_FINAL_CLOUD (voir
+# ACTIONS_FIREBASE.md, section « Déploiement automatique »). Sans ce secret, le workflow
+# s'arrête proprement avec un avertissement au lieu d'échouer.
+name: Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+concurrency:
+  group: firebase-hosting-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_FIREBASE_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROJET_FINAL_CLOUD != '' }}
+    steps:
+      - name: Secret manquant
+        if: env.HAS_FIREBASE_SECRET != 'true'
+        run: echo "::warning::Secret FIREBASE_SERVICE_ACCOUNT_PROJET_FINAL_CLOUD absent, déploiement ignoré (voir ACTIONS_FIREBASE.md)."
+      - uses: actions/checkout@v4
+        if: env.HAS_FIREBASE_SECRET == 'true'
+      - uses: actions/setup-node@v4
+        if: env.HAS_FIREBASE_SECRET == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: env.HAS_FIREBASE_SECRET == 'true'
+      - run: npm run build
+        if: env.HAS_FIREBASE_SECRET == 'true'
+      - name: Déployer (prévisualisation ou mise en ligne)
+        if: env.HAS_FIREBASE_SECRET == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROJET_FINAL_CLOUD }}
+          projectId: projet-final-cloud
+          channelId: ${{ github.event_name == 'push' && 'live' || '' }}
