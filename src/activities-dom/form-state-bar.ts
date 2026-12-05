@@ -4,6 +4,7 @@
  * commitActivityPatch (the save-and-refresh helper used by lifecycle mutations outside the main
  * "Enregistrer" submit). Split out of activities-form.ts (activity drawer form wiring).
  */
+import { hasAttachedFile } from "../services/attachments.ts";
 import { saveDatabaseOrRollback } from "../state/state.ts";
 import { getActivities, getActivityIndex } from "../state/activities-repository.ts";
 import { activitiesState } from "./activities-table-state.ts";
@@ -97,9 +98,9 @@ export function updateFormTabIndicators(act: any) {
   // 1. Formulaire tab
   const formInd = document.getElementById("tab-ind-form");
   if (formInd) {
-    const hasForm = !!act.form?.file_link_id;
+    const hasForm = hasAttachedFile(act.form);
     formInd.innerHTML = hasForm ? "🟢" : "⚪";
-    formInd.title = hasForm ? "Formulaire PDF lié" : "Aucun formulaire lié";
+    formInd.title = hasForm ? "Formulaire PDF ajouté" : "Aucun formulaire";
   }
 
   // 2. Soumission et contrat tab

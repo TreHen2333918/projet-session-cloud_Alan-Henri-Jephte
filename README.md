@@ -8,7 +8,9 @@ activités, réservations), rangées dans une base Firestore et mises à jour en
 temps réel sur chaque poste.
 
 Les réglages à faire dans la console Firebase sont listés dans
-[ACTIONS_FIREBASE.md](ACTIONS_FIREBASE.md) : règles, comptes et déploiement.
+[ACTIONS_FIREBASE.md](ACTIONS_FIREBASE.md) : règles, comptes et déploiement. Les
+pièces jointes sont dans Supabase Storage, dont les réglages sont dans
+[ACTIONS_SUPABASE.md](ACTIONS_SUPABASE.md).
 
 ## Démarrage
 
@@ -42,6 +44,21 @@ Les réglages à faire dans la console Firebase sont listés dans
   effacées. Si des modifications n'ont pas encore atteint le serveur,
   l'application le signale avant de déconnecter.
 - **Un seul rôle** : toute personne connectée a accès à toutes les données.
+
+## Pièces jointes
+
+La soumission, le contrat, le formulaire PDF et les pièces justificatives d'une
+activité sont partagés avec toute l'équipe, dans Supabase Storage :
+
+- « Ajouter un fichier » ou glisser-déposer, dans tous les navigateurs, y compris
+  sur téléphone ;
+- « Ouvrir », aperçu, téléchargement, ou « Télécharger tout (ZIP) » pour les
+  pièces justificatives ;
+- seules les personnes connectées y ont accès.
+
+Les anciennes pièces jointes, liées à un fichier ou à un dossier d'un poste,
+sont marquées « à téléverser » : depuis ce poste, un bouton les envoie dans le
+stockage partagé. Réglages : [ACTIONS_SUPABASE.md](ACTIONS_SUPABASE.md).
 
 ## Sur téléphone et tablette
 

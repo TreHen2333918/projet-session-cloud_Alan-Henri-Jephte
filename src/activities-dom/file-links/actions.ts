@@ -1,185 +1,176 @@
 /**
- * activities-dom/file-links/actions.ts - File System Access API workflows: picking/generating a file
- * and linking it to an activity, opening a previously-linked file, and removing a link. Split out
- * of index.ts (see that file for why it stays a barrel importing/re-exporting this alongside
- * db.ts/status.ts/preview.ts).
+ * activities-dom/file-links/actions.ts - Soumission, contrat et formulaire PDF d'une activité :
+ * choisir ou générer un fichier et le téléverser dans le stockage partagé (services/attachments.ts),
+ * l'ouvrir, le retirer, et téléverser un ancien lien local (File System Access API) créé avant le
+ * partage des pièces jointes.
  */
 import { getActivityById } from "../../state/activities-repository.ts";
-import { generateUid, showToast } from "../../utils/utils.ts";
+import { showToast } from "../../utils/utils.ts";
 import { commitActivityPatch } from "../form.ts";
 import { deriveActivityState } from "../activity-state.ts";
 import { generateContractXlsx, generateSoumissionXlsx, sanitizeFilenamePart } from "../../services/contract-generator.ts";
-import { idbSetFileLink, idbGetFileLink } from "./db.ts";
+import {
+  uploadAttachment,
+  downloadAttachment,
+  deleteAttachments,
+  attachmentErrorMessage,
+  attachmentsUnavailableReason,
+  type AttachmentFolder,
+  type CloudFile
+} from "../../services/attachments.ts";
+import { idbGetFileLink } from "./db.ts";
 import { renderFileLinkStatus, expandedXlsxPreviews } from "./status.ts";
+import { pickFiles } from "../pick-files.ts";
 
-// Lets the user pick an existing file on disk and links it (via the File System Access API) to
-// the given activity's submission/contract/form — this only stores a reference to a file the
-// user produced manually (or downloaded via generateContractXlsx()), so they can reopen it (and,
-// for submission/contract, mark the activity Soumise/Approuvée).
-async function pickAndLinkFile(activityId: string, kind: "submission" | "contract" | "form") {
-  if (!window.showOpenFilePicker) {
-    showToast("Le lien de fichier nécessite un navigateur compatible avec l'API File System Access (Chrome ou Edge).", "warning");
-    return;
+type LinkKind = "submission" | "contract" | "form";
+
+const FOLDERS: Record<LinkKind, AttachmentFolder> = { submission: "soumission", contract: "contrat", form: "formulaire" };
+
+function today(): string {
+  return new Date().toISOString().split("T")[0];
+}
+
+function rerender(activityId: string, kinds: LinkKind[]) {
+  const updated = getActivityById(activityId);
+  if (updated) kinds.forEach(k => renderFileLinkStatus(k, updated));
+}
+
+/** Téléverse `file`, l'attache à l'activité (en remplaçant le précédent) et retire l'ancien du stockage. */
+async function attachFile(activityId: string, kind: LinkKind, file: File | Blob, fileName?: string): Promise<boolean> {
+  const unavailable = attachmentsUnavailableReason();
+  if (unavailable) {
+    showToast(unavailable, "warning");
+    return false;
   }
-  let pickerOptions: any = {};
-  if (kind === "form") {
-    pickerOptions = {
-      types: [
-        {
-          description: "Documents PDF (*.pdf)",
-          accept: {
-            "application/pdf": [".pdf"]
-          }
-        }
-      ],
-      excludeAcceptAllOption: true
-    };
-  }
-  let handle;
+  showToast("Téléversement du fichier…", "info");
+  let uploaded: CloudFile;
   try {
-    [handle] = await (window as any).showOpenFilePicker(pickerOptions);
-  } catch {
-    return;
+    uploaded = await uploadAttachment(activityId, FOLDERS[kind], file, fileName);
+  } catch (e) {
+    showToast("Le fichier n'a pas pu être téléversé : " + attachmentErrorMessage(e), "error", 8000);
+    return false;
   }
+  const previous = getActivityById(activityId)?.[kind]?.file;
+  commitActivityPatch(activityId, (act: any) => {
+    act[kind] = act[kind] || {};
+    act[kind].file = uploaded;
+    act[kind].file_link_id = "";
+    if (kind === "submission" && !act.submission.generated_at) act.submission.generated_at = today();
+    if (kind === "form") act.form.linked_at = today();
+  });
+  if (previous?.path && previous.path !== uploaded.path) void deleteAttachments([previous]);
+  return true;
+}
 
-  if (kind === "form" && !handle.name.toLowerCase().endsWith(".pdf")) {
+// Choisir un fichier sur l'ordinateur (ou le téléphone) et le partager avec l'équipe.
+async function pickAndLinkFile(activityId: string, kind: LinkKind) {
+  const [file] = await pickFiles({ accept: kind === "form" ? ".pdf,application/pdf" : "" });
+  if (!file) return;
+  if (kind === "form" && !file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
     showToast("Le fichier sélectionné doit être un document PDF.", "error");
     return;
   }
-
-  const linkId = generateUid("filelink");
-  await idbSetFileLink(linkId, { handle, name: handle.name });
-
-  commitActivityPatch(activityId, (act: any) => {
-    act[kind].file_link_id = linkId;
-    if (kind === "submission") act.submission.generated_at = new Date().toISOString().split("T")[0];
-    if (kind === "form") act.form.linked_at = new Date().toISOString().split("T")[0];
-  });
-  renderFileLinkStatus(kind, getActivityById(activityId));
+  if (await attachFile(activityId, kind, file)) {
+    showToast("Fichier ajouté et partagé avec l'équipe.", "success");
+    rerender(activityId, [kind]);
+  }
 }
 
+// Générer le contrat ou la soumission (xlsx), le téléverser et le télécharger aussi sur ce poste.
 async function generateAndLinkFile(act: any, kind: "contract" | "submission") {
   const prefix = kind === "contract" ? "contrat" : "soumission";
-  let dateStr = "";
-  if (act.date_start && /^\d{4}-\d{2}-\d{2}$/.test(act.date_start)) {
-    dateStr = act.date_start.replace(/-/g, "_");
-  } else {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const dd = String(now.getDate()).padStart(2, "0");
-    dateStr = `${yyyy}_${mm}_${dd}`;
-  }
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(act.date_start || "") ? act.date_start.replace(/-/g, "_") : today().replace(/-/g, "_");
   const filename = `${prefix}_${dateStr}_${sanitizeFilenamePart(act.name)}.xlsx`;
 
-  if ((window as any).showSaveFilePicker) {
-    let handle;
-    try {
-      handle = await (window as any).showSaveFilePicker({
-        suggestedName: filename,
-        types: [
-          {
-            description: "Fichier Excel (*.xlsx)",
-            accept: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"]
-            }
-          }
-        ],
-        excludeAcceptAllOption: true
-      });
-    } catch {
-      return;
-    }
+  let result;
+  try {
+    result = kind === "contract" ? await generateContractXlsx(act) : await generateSoumissionXlsx(act);
+  } catch (err: any) {
+    showToast("Erreur lors de la génération : " + err.message, "error");
+    return;
+  }
+  if (!result) return;
 
-    let result;
-    try {
-      if (kind === "contract") {
-        result = await generateContractXlsx(act);
-      } else {
-        result = await generateSoumissionXlsx(act);
-      }
-    } catch (err: any) {
-      showToast("Erreur lors de la génération : " + err.message, "error");
-      return;
-    }
-
-    if (!result) return;
-
-    try {
-      const writable = await handle.createWritable();
-      await writable.write(result.blob);
-      await writable.close();
-    } catch (err: any) {
-      showToast("Impossible d'écrire le fichier sur le disque : " + err.message, "error");
-      return;
-    }
-
-    const linkId = generateUid("filelink");
-    await idbSetFileLink(linkId, { handle, name: handle.name });
-
-    commitActivityPatch(act.id, (a: any) => {
-      a[kind].file_link_id = linkId;
-      if (kind === "submission") {
-        a.submission.generated_at = new Date().toISOString().split("T")[0];
-      }
-    });
-
-    showToast(kind === "contract" ? "Contrat généré et lié avec succès !" : "Soumission générée et liée avec succès !", "success");
-
-    const updated = getActivityById(act.id) || act;
-    renderFileLinkStatus(kind, updated);
-  } else {
-    let result;
-    try {
-      if (kind === "contract") {
-        result = await generateContractXlsx(act);
-      } else {
-        result = await generateSoumissionXlsx(act);
-      }
-    } catch (err: any) {
-      showToast("Erreur lors de la génération : " + err.message, "error");
-      return;
-    }
-
-    if (!result) return;
-
-    const url = URL.createObjectURL(result.blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = result.filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-
-    showToast("Fichier généré et téléchargé (la liaison automatique nécessite Chrome ou Edge).", "warning");
+  downloadBlob(result.blob, filename);
+  if (await attachFile(act.id, kind, result.blob, filename)) {
+    showToast(kind === "contract" ? "Contrat généré, téléchargé et partagé avec l'équipe." : "Soumission générée, téléchargée et partagée avec l'équipe.", "success");
+    rerender(act.id, [kind]);
   }
 }
 
-async function openLinkedFile(linkId: string) {
-  const record = await idbGetFileLink(linkId);
+function downloadBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Lit un ancien lien local (File System Access API) ; null avec un message si impossible ici. */
+async function readLegacyLink(linkId: string): Promise<File | null> {
+  const record = await idbGetFileLink(linkId).catch(() => null);
   if (!record) {
-    showToast("Fichier introuvable (peut-être lié depuis un autre appareil).", "error");
-    return;
+    showToast("Ce fichier a été lié sur un autre poste : il doit être téléversé depuis ce poste-là.", "warning", 8000);
+    return null;
   }
   try {
     let perm = await record.handle.queryPermission({ mode: "read" });
     if (perm !== "granted") perm = await record.handle.requestPermission({ mode: "read" });
     if (perm !== "granted") {
-      showToast("Permission refusée pour ouvrir ce fichier.", "error");
-      return;
+      showToast("Permission refusée pour lire ce fichier.", "error");
+      return null;
     }
-    const file = await record.handle.getFile();
-    const url = URL.createObjectURL(file);
-    window.open(url, "_blank");
+    return await record.handle.getFile();
   } catch (e: any) {
-    showToast("Impossible d'ouvrir le fichier : " + e.message, "error");
+    showToast("Impossible de lire le fichier local : " + e.message, "error");
+    return null;
   }
 }
 
-async function unlinkFile(activityId: string, kind: "submission" | "contract" | "form") {
+// « Ouvrir » : télécharge le fichier partagé (ou lit l'ancien lien local) dans un nouvel onglet.
+async function openLinkedFile(activityId: string, kind: LinkKind) {
+  const info = getActivityById(activityId)?.[kind];
+  // Opened before the download so the browser doesn't treat the new tab as an unrequested pop-up.
+  const tab = window.open("", "_blank");
+  let file: File | null = null;
+  try {
+    if (info?.file?.path) file = await downloadAttachment(info.file);
+    else if (info?.file_link_id) file = await readLegacyLink(info.file_link_id);
+  } catch (e) {
+    showToast("Impossible d'ouvrir le fichier : " + attachmentErrorMessage(e), "error", 8000);
+  }
+  if (!file) {
+    tab?.close();
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  if (tab) tab.location.href = url;
+  else downloadBlob(file, file.name);
+  setTimeout(() => URL.revokeObjectURL(url), 5 * 60_000);
+}
+
+// « Téléverser » un ancien lien local, pour que toute l'équipe ait accès au fichier.
+async function uploadLegacyFile(activityId: string, kind: LinkKind) {
+  const linkId = getActivityById(activityId)?.[kind]?.file_link_id;
+  if (!linkId) return;
+  const file = await readLegacyLink(linkId);
+  if (!file) return;
+  if (await attachFile(activityId, kind, file)) {
+    showToast("Fichier téléversé : il est maintenant accessible à toute l'équipe.", "success");
+    rerender(activityId, [kind]);
+  }
+}
+
+async function unlinkFile(activityId: string, kind: LinkKind) {
+  // Captured before the patch: the patch clears act[kind].file in place.
+  const shared = getActivityById(activityId)?.[kind]?.file || null;
+  if (shared?.path && !confirm(`Retirer « ${shared.name} » ? Le fichier sera supprimé pour toute l'équipe.`)) return;
   commitActivityPatch(activityId, (act: any) => {
     act[kind].file_link_id = "";
+    act[kind].file = null;
     if (kind === "submission") {
       act.submission.generated_at = "";
       act.submission.sent_at = "";
@@ -190,18 +181,28 @@ async function unlinkFile(activityId: string, kind: "submission" | "contract" | 
     }
     act.state = deriveActivityState(act);
   });
+  if (shared?.path) void deleteAttachments([shared]);
   if (kind === "submission" || kind === "contract") {
     expandedXlsxPreviews.delete(`${kind}:${activityId}`);
   }
-  showToast("Le lien vers le fichier a été retiré.", "success");
-  const updated = getActivityById(activityId);
-  if (updated) {
-    renderFileLinkStatus(kind, updated);
-    if (kind === "submission" || kind === "contract") {
-      renderFileLinkStatus("submission", updated);
-      renderFileLinkStatus("contract", updated);
-    }
-  }
+  showToast("Le fichier a été retiré.", "success");
+  rerender(activityId, kind === "form" ? ["form"] : ["submission", "contract"]);
 }
 
-export { pickAndLinkFile, generateAndLinkFile, openLinkedFile, unlinkFile };
+/** Le fichier à prévisualiser : partagé (téléchargé) ou ancien lien local (sans redemander de permission). */
+async function loadFileForPreview(info: any): Promise<{ file: File } | { needsPermission: { name: string; request: () => Promise<boolean> } } | null> {
+  if (info?.file?.path) return { file: await downloadAttachment(info.file) };
+  if (!info?.file_link_id) return null;
+  const record = await idbGetFileLink(info.file_link_id).catch(() => null);
+  if (!record) return null;
+  const perm = await record.handle.queryPermission({ mode: "read" });
+  if (perm === "granted") return { file: await record.handle.getFile() };
+  return {
+    needsPermission: {
+      name: record.name,
+      request: async () => (await record.handle.requestPermission({ mode: "read" })) === "granted"
+    }
+  };
+}
+
+export { pickAndLinkFile, generateAndLinkFile, openLinkedFile, unlinkFile, uploadLegacyFile, loadFileForPreview, downloadBlob };

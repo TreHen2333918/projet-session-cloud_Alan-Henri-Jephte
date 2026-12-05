@@ -5,7 +5,8 @@
  * db.ts/actions.ts/status.ts).
  */
 import { showToast, escapeHtml } from "../../utils/utils.ts";
-import { idbGetFileLink } from "./db.ts";
+import { loadFileForPreview } from "./actions.ts";
+import { attachmentErrorMessage } from "../../services/attachments.ts";
 
 const XLSX_PREVIEW_CONTAINER_IDS: Record<"submission" | "contract", string> = {
   submission: "submission-xlsx-preview",
@@ -21,8 +22,8 @@ async function renderPdfPreview(act: any) {
   const previewContainer = document.getElementById("form-pdf-preview");
   if (!previewContainer) return;
 
-  const linkId = act.form?.file_link_id;
-  if (!linkId) {
+  const info = act.form;
+  if (!info?.file?.path && !info?.file_link_id) {
     previewContainer.innerHTML = `
       <div class="pdf-preview-empty">
         <svg viewBox="0 0 24 24" class="pdf-preview-icon"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V7h2v2zm6 8h-4v-2h4v2zm0-4h-4v-2h4v2zm0-4h-4V7h4v2z"/></svg>
@@ -32,21 +33,32 @@ async function renderPdfPreview(act: any) {
     return;
   }
 
-  const record = await idbGetFileLink(linkId);
-  if (!record) {
+  let loaded;
+  try {
+    loaded = await loadFileForPreview(info);
+  } catch (e) {
     previewContainer.innerHTML = `
       <div class="pdf-preview-error">
         <span class="error-badge">⚠️</span>
-        <p>Fichier introuvable (peut-être lié depuis un autre appareil).</p>
+        <p>${escapeHtml(attachmentErrorMessage(e))}</p>
+      </div>
+    `;
+    return;
+  }
+  if (!loaded) {
+    previewContainer.innerHTML = `
+      <div class="pdf-preview-error">
+        <span class="error-badge">⚠️</span>
+        <p>Ce fichier a été lié sur un autre poste : il doit être téléversé depuis ce poste-là pour être visible ici.</p>
       </div>
     `;
     return;
   }
 
   try {
-    const perm = await record.handle.queryPermission({ mode: "read" });
-    if (perm === "granted") {
-      const file = await record.handle.getFile();
+    if ("file" in loaded) {
+      const file = loaded.file;
+      const record = { name: file.name };
 
       if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
         previewContainer.innerHTML = `
@@ -76,6 +88,7 @@ async function renderPdfPreview(act: any) {
       const viewer = new PdfViewer(mountEl, buffer, record.name);
       await viewer.init();
     } else {
+      const record = { name: loaded.needsPermission.name };
       previewContainer.innerHTML = `
         <div class="pdf-preview-permission">
           <div class="permission-icon-container">
@@ -89,8 +102,7 @@ async function renderPdfPreview(act: any) {
         </div>
       `;
       previewContainer.querySelector("#btn-request-pdf-permission")!.addEventListener("click", async () => {
-        const newPerm = await record.handle.requestPermission({ mode: "read" });
-        if (newPerm === "granted") {
+        if (await loaded.needsPermission.request()) {
           renderPdfPreview(act);
         } else {
           showToast("Permission d'accès refusée.", "warning");
@@ -111,8 +123,8 @@ async function renderXlsxPreview(kind: "submission" | "contract", act: any) {
   const previewContainer = document.getElementById(XLSX_PREVIEW_CONTAINER_IDS[kind]);
   if (!previewContainer) return;
 
-  const linkId = act[kind]?.file_link_id;
-  if (!linkId) {
+  const info = act[kind];
+  if (!info?.file?.path && !info?.file_link_id) {
     previewContainer.innerHTML = `
       <div class="pdf-preview-empty">
         <svg viewBox="0 0 24 24" class="pdf-preview-icon"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V7h2v2zm6 8h-4v-2h4v2zm0-4h-4v-2h4v2zm0-4h-4V7h4v2z"/></svg>
@@ -122,21 +134,32 @@ async function renderXlsxPreview(kind: "submission" | "contract", act: any) {
     return;
   }
 
-  const record = await idbGetFileLink(linkId);
-  if (!record) {
+  let loaded;
+  try {
+    loaded = await loadFileForPreview(info);
+  } catch (e) {
     previewContainer.innerHTML = `
       <div class="pdf-preview-error">
         <span class="error-badge">⚠️</span>
-        <p>Fichier introuvable (peut-être lié depuis un autre appareil).</p>
+        <p>${escapeHtml(attachmentErrorMessage(e))}</p>
+      </div>
+    `;
+    return;
+  }
+  if (!loaded) {
+    previewContainer.innerHTML = `
+      <div class="pdf-preview-error">
+        <span class="error-badge">⚠️</span>
+        <p>Ce fichier a été lié sur un autre poste : il doit être téléversé depuis ce poste-là pour être visible ici.</p>
       </div>
     `;
     return;
   }
 
   try {
-    const perm = await record.handle.queryPermission({ mode: "read" });
-    if (perm === "granted") {
-      const file = await record.handle.getFile();
+    if ("file" in loaded) {
+      const file = loaded.file;
+      const record = { name: file.name };
 
       if (!file.name.toLowerCase().endsWith(".xlsx")) {
         previewContainer.innerHTML = `
@@ -166,6 +189,7 @@ async function renderXlsxPreview(kind: "submission" | "contract", act: any) {
       const viewer = new XlsxViewer(mountEl, buffer, record.name);
       await viewer.init();
     } else {
+      const record = { name: loaded.needsPermission.name };
       previewContainer.innerHTML = `
         <div class="pdf-preview-permission">
           <div class="permission-icon-container">
@@ -179,8 +203,7 @@ async function renderXlsxPreview(kind: "submission" | "contract", act: any) {
         </div>
       `;
       previewContainer.querySelector(`#btn-request-xlsx-permission-${kind}`)!.addEventListener("click", async () => {
-        const newPerm = await record.handle.requestPermission({ mode: "read" });
-        if (newPerm === "granted") {
+        if (await loaded.needsPermission.request()) {
           renderXlsxPreview(kind, act);
         } else {
           showToast("Permission d'accès refusée.", "warning");

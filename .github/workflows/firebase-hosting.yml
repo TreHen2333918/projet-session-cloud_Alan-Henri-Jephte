@@ -41,6 +41,10 @@ jobs:
         if: env.HAS_FIREBASE_SECRET == 'true'
       - run: npm run build
         if: env.HAS_FIREBASE_SECRET == 'true'
+        env:
+          # Projet Supabase des pièces jointes (variables du dépôt, non secrètes : voir ACTIONS_SUPABASE.md).
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - name: Déployer (prévisualisation ou mise en ligne)
         if: env.HAS_FIREBASE_SECRET == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0

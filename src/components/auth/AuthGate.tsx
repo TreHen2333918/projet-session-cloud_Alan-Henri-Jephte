@@ -33,6 +33,7 @@ import { updateSyncStatus } from "../../state/sync-status.ts";
 import { applyTheme } from "../../navigation.ts";
 import { showToast } from "../../utils/utils.ts";
 import { renameOpenActivityInDrawer } from "../../activities-dom/rename-open-activity.ts";
+import { setAttachmentBackendFactory } from "../../services/attachments.ts";
 
 
 type Phase =
@@ -64,6 +65,11 @@ function startCloudSession(user: User): Promise<void> {
 
   setCloudAdapter(adapter);
   setLocalActivityRenamer(renameOpenActivityInDrawer);
+  // Pièces jointes (Supabase Storage) : chaque requête porte le jeton de cette connexion Firebase.
+  setAttachmentBackendFactory(async () => {
+    const { createSupabaseStorageBackend } = await import("../../services/supabase/storage-backend.ts");
+    return createSupabaseStorageBackend(() => user.getIdToken());
+  }, syncUser.email);
   updateSyncStatus({ mode: "cloud", user: syncUser, lastError: null });
 
   const promise = (async () => {

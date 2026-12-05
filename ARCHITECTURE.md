@@ -109,6 +109,17 @@ Le modèle « un seul objet `appState` » n'a pas changé. Seule la persistance 
 - **État de synchronisation** : [sync-status.ts](src/state/sync-status.ts)
   alimente la pastille
   [SyncStatusPill.tsx](src/components/layout/SyncStatusPill.tsx).
+- **Pièces jointes** : [attachments.ts](src/services/attachments.ts) range les
+  fichiers dans le bucket privé `pieces-jointes` de Supabase Storage. Il
+  n'enregistre dans l'activité (donc dans Firestore) que leur description
+  (`CloudFile` : chemin, nom, taille, auteur), dans `submission.file`,
+  `contract.file`, `form.file` et `supporting_docs.files`.
+  [storage-backend.ts](src/services/supabase/storage-backend.ts) crée le client
+  Supabase avec `accessToken` : le jeton Firebase, que Supabase vérifie par son
+  intégration « Third-party Auth ». Les règles sont dans
+  [supabase/pieces-jointes.sql](supabase/pieces-jointes.sql). Les anciens liens
+  locaux (`file_link_id`, `folder_link_id`, File System Access API) restent
+  lisibles sur leur poste, le temps de les téléverser.
 - **Mode local de développement** :
   [session-mode.ts](src/services/firebase/session-mode.ts) ouvre l'app sur
   IndexedDB, sans compte, avec `npm run dev` uniquement.
@@ -200,7 +211,7 @@ en composant React) :
 ```
 src/
   activities-dom/        Tiroir/formulaire d'activité (DOM-vanille, voir §2)
-    file-links/         Pièces jointes liées par dossier (File System Access API)
+    file-links/         Soumission, contrat, formulaire PDF (pièces jointes partagées, voir §1 bis)
     file-preview/        Visionneuses (PDF, image, docx, eml, texte)
     history/             Undo/redo, conflits de salle, historique de versions
     reservations/        Créneaux, cartes de réservation, tarification
@@ -213,6 +224,8 @@ src/
     backup/              Sauvegarde auto, restauration, diff, rappel
     contract-generator/  Génération du contrat Excel
     firebase/            Firebase : initialisation, Auth, adaptateur Firestore
+    supabase/            Supabase Storage (pièces jointes)
+    attachments.ts       Envoi, lecture et suppression des pièces jointes
     calendar-entries.ts  Entrées du calendrier et filtre par salle
     dashboard-insights.ts  Calculs du tableau de bord (aussi utilisés par l'export)
   state/             Couche de données (voir §1 et §1 bis)

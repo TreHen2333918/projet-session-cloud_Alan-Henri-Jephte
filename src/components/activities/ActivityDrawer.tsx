@@ -543,7 +543,7 @@ export const ActivityDrawer: React.FC = () => {
             {/* TAB: Formulaire */}
             <div id="activity-tab-panel-form" className={`activity-tab-panel ${activeTab === "form" ? "active" : ""}`}>
               <div style={{ marginBottom: "16px", fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                Liez le formulaire PDF rempli pour cette réservation afin de pouvoir le consulter en tout temps.
+                Ajoutez le formulaire PDF rempli pour cette réservation : toute l'équipe peut le consulter.
               </div>
               <div className="distribution-section">
                 <div className="distribution-header">
@@ -560,11 +560,11 @@ export const ActivityDrawer: React.FC = () => {
               className={`activity-tab-panel ${activeTab === "supporting-docs" ? "active" : ""}`}
             >
               <div style={{ marginBottom: "16px", fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                Liez un dossier contenant les pièces justificatives de cette activité (factures, reçus, etc.) afin de les consulter en tout temps.
+                Ajoutez les pièces justificatives de cette activité (factures, reçus, etc.) : toute l'équipe peut les consulter.
               </div>
               <div className="distribution-section">
                 <div className="distribution-header">
-                  <span className="field-label">Dossier de pièces justificatives</span>
+                  <span className="field-label">Pièces justificatives</span>
                 </div>
                 <div id="supporting-docs-status" />
               </div>

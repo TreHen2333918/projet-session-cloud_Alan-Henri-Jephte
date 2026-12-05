@@ -73,6 +73,37 @@ index automatiques suffisent. Le seul réglage désactive l'indexation de l'inst
 
 L'app ne propose pas d'inscription et ne gère pas les comptes. Tout se fait dans la console.
 
+### Pièces jointes dans Supabase : revendication `role` (recommandé)
+
+Les pièces jointes sont rangées dans Supabase Storage, qui accepte le jeton de la connexion Firebase
+(voir [ACTIONS_SUPABASE.md](ACTIONS_SUPABASE.md)). Supabase recommande que ce jeton porte la
+revendication `role: "authenticated"`, ce que Firebase n'ajoute pas tout seul. Les règles du bucket
+fonctionnent aussi sans elle. Si les envois de fichiers échouent avec une erreur d'accès alors que
+Supabase est configuré, ajouter cette revendication.
+
+- [ ] Avec le SDK Admin, dans un dossier à part (`npm install firebase-admin`), avec une clé de
+      compte de service du projet (Paramètres du projet > Comptes de service > Générer une clé ;
+      ne jamais la commiter) :
+
+      ```js
+      // ajouter-role.mjs, à lancer avec : node ajouter-role.mjs
+      import { initializeApp, cert } from "firebase-admin/app";
+      import { getAuth } from "firebase-admin/auth";
+      initializeApp({ credential: cert("./cle-compte-service.json") });
+      const auth = getAuth();
+      let pageToken;
+      do {
+        const page = await auth.listUsers(1000, pageToken);
+        for (const u of page.users) {
+          await auth.setCustomUserClaims(u.uid, { ...(u.customClaims || {}), role: "authenticated" });
+        }
+        pageToken = page.pageToken;
+      } while (pageToken);
+      ```
+
+- [ ] Relancer ce script après la création de nouveaux comptes. La revendication s'applique à la
+      connexion suivante de chaque personne (ou au plus tard une heure après).
+
 ## 3. Facultatif, recommandé : liste blanche `team`
 
 Cette liste limite l'accès aux courriels inscrits dans une collection, même si un compte est créé
@@ -140,22 +171,27 @@ L'ancienne version gardait tout dans le navigateur de chaque poste. La base part
 - [ ] Demander à l'équipe d'attendre la fin de l'import avant d'ajouter des activités. Sinon, deux
       numérotations risquent de se chevaucher.
 
-Les pièces jointes restent sur les postes, sous forme de liens vers des dossiers locaux (File System
-Access API). Rien n'est envoyé dans Firebase Storage. Si Storage a été activé dans la console avec
-les règles du mode test, le fermer avec `allow read, write: if false;`.
+Les pièces jointes vont dans Supabase Storage, pas dans Firebase Storage
+([ACTIONS_SUPABASE.md](ACTIONS_SUPABASE.md)). Les anciens liens vers des fichiers du poste se
+téléversent depuis la fiche de l'activité, sur le poste qui les avait créés. Si Firebase Storage a
+été activé dans la console avec les règles du mode test, le fermer avec
+`allow read, write: if false;`.
 
 ## 7. Supabase
 
-Rien à faire. `supabase-storage.sql` concerne un autre exercice (un bucket d'images ouvert aux
-visiteurs anonymes), et cette application ne l'utilise pas. Ne pas l'exécuter sur un projet qui
-contiendrait des données de l'app.
+Les pièces jointes sont dans Supabase Storage, géré par une autre personne : tout est dans
+[ACTIONS_SUPABASE.md](ACTIONS_SUPABASE.md). Côté Firebase, la seule action liée est la revendication
+`role` de la section 2. `supabase-storage.sql` concerne un autre exercice : ne pas l'exécuter sur le
+projet de l'app.
 
 ## 8. Loi 25 : à valider avec le Cégep
 
 L'audit `loi25.txt` partait d'une application entièrement locale. Ce n'est plus le cas.
 
 - Les renseignements personnels sont maintenant stockés chez Google : noms, courriels, téléphones et
-  adresses des responsables d'activité et de facturation. La base se trouve dans la région
+  adresses des responsables d'activité et de facturation. Les pièces jointes (contrats,
+  formulaires) sont chez Supabase, dans la région choisie à la création de son projet
+  (`ca-central-1`, Montréal, recommandée). La base se trouve dans la région
   `northamerica-northeast2` (Toronto), donc hors Québec. La région d'une base Firestore ne peut pas
   être changée. Pour héberger la base à Montréal (`northamerica-northeast1`), il faudrait en créer
   une nouvelle.
