@@ -1,5 +1,49 @@
 import { openVersionedDb } from "./db-utils.ts";
 
+// --- Cloud (Firestore) backend ------------------------------------------------------------
+//
+// Once a user is signed in, src/components/auth/AuthGate.tsx installs a CloudAdapter here
+// (src/services/firebase/cloud-adapter.ts) and every function below that holds team data routes
+// to Firestore instead of IndexedDB: the app state itself, activity version history and
+// reconciliation decisions. Safety backups stay local on purpose — they're a per-computer safety
+// net taken right before a destructive operation, not shared data.
+//
+// Without an adapter (the Node test suite, or a build with no Firebase at all) everything keeps
+// using IndexedDB exactly as before.
+
+export interface CloudAdapter {
+  /**
+   * The team's data assembled into the AppState shape, or null when the server confirms there is
+   * no data yet (first use). Throws when the data can't be reached (offline with nothing cached,
+   * permission denied...) — callers must never treat that as "empty" and seed defaults over it.
+   */
+  loadAppState(): Promise<any | null>;
+  /** Writes whatever changed since the last sync. Rejects when the write is refused. */
+  saveAppState(state: any): Promise<void>;
+  getReconDecisions(): Promise<any[]>;
+  saveReconDecision(decision: any): Promise<void>;
+  deleteReconDecision(key: string): Promise<void>;
+  addActivityVersion(record: any): Promise<void>;
+  getActivityVersions(activityId: string): Promise<any[]>;
+  pruneActivityVersions(activityId: string, maxVersions: number): Promise<void>;
+  clearAllActivityVersions(): Promise<void>;
+}
+
+let cloudAdapter: CloudAdapter | null = null;
+
+export function setCloudAdapter(adapter: CloudAdapter | null): void {
+  cloudAdapter = adapter;
+}
+
+export function getCloudAdapter(): CloudAdapter | null {
+  return cloudAdapter;
+}
+
+/** True once the signed-in session's Firestore backend is installed. */
+export function isCloudMode(): boolean {
+  return cloudAdapter !== null;
+}
+
 // --- IndexedDB Configuration for App State ---
 const APP_DB_NAME = "outil_marie_app";
 const APP_STORE_NAME = "app_state_store";
@@ -37,6 +81,7 @@ export function openAppDb(): Promise<IDBDatabase> {
 // account+référence pair). Kept in their own IndexedDB store rather than appState so they aren't
 // wiped out by a JSON backup restore of unrelated activity data.
 export function getReconDecisionsFromDb(): Promise<any[]> {
+  if (cloudAdapter) return cloudAdapter.getReconDecisions();
   return openAppDb().then(db => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction("recon_decisions", "readonly");
@@ -49,6 +94,7 @@ export function getReconDecisionsFromDb(): Promise<any[]> {
 }
 
 export function saveReconDecisionToDb(decision: any): Promise<void> {
+  if (cloudAdapter) return cloudAdapter.saveReconDecision(decision);
   return openAppDb().then(db => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction("recon_decisions", "readwrite");
@@ -61,6 +107,7 @@ export function saveReconDecisionToDb(decision: any): Promise<void> {
 }
 
 export function deleteReconDecisionFromDb(key: string): Promise<void> {
+  if (cloudAdapter) return cloudAdapter.deleteReconDecision(key);
   return openAppDb().then(db => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction("recon_decisions", "readwrite");
@@ -73,6 +120,7 @@ export function deleteReconDecisionFromDb(key: string): Promise<void> {
 }
 
 export function addActivityVersionToDb(versionRecord: any): Promise<void> {
+  if (cloudAdapter) return cloudAdapter.addActivityVersion(versionRecord);
   return openAppDb().then(db => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction("activity_versions", "readwrite");
@@ -85,6 +133,7 @@ export function addActivityVersionToDb(versionRecord: any): Promise<void> {
 }
 
 export function getActivityVersionsFromDb(activityId: string): Promise<any[]> {
+  if (cloudAdapter) return cloudAdapter.getActivityVersions(activityId);
   return openAppDb().then(db => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction("activity_versions", "readonly");
@@ -98,6 +147,7 @@ export function getActivityVersionsFromDb(activityId: string): Promise<any[]> {
 }
 
 export function pruneActivityVersions(activityId: string, maxVersions: number = 20): Promise<void> {
+  if (cloudAdapter) return cloudAdapter.pruneActivityVersions(activityId, maxVersions);
   return getActivityVersionsFromDb(activityId).then(versions => {
     if (versions.length <= maxVersions) return Promise.resolve();
 
@@ -127,6 +177,7 @@ export function pruneActivityVersions(activityId: string, maxVersions: number = 
 }
 
 export function clearAllActivityVersionsFromDb(): Promise<void> {
+  if (cloudAdapter) return cloudAdapter.clearAllActivityVersions();
   return openAppDb().then(db => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction("activity_versions", "readwrite");
@@ -192,6 +243,7 @@ function pruneSafetyBackups(maxCount: number = SAFETY_BACKUPS_MAX): Promise<void
 }
 
 export function getAppStateFromDb(): Promise<any | null> {
+  if (cloudAdapter) return cloudAdapter.loadAppState();
   return openAppDb().then(db => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(APP_STORE_NAME, "readonly");
@@ -204,6 +256,7 @@ export function getAppStateFromDb(): Promise<any | null> {
 }
 
 export function saveAppStateToDb(state: any): Promise<void> {
+  if (cloudAdapter) return cloudAdapter.saveAppState(state);
   return openAppDb().then(db => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(APP_STORE_NAME, "readwrite");

@@ -1,6 +1,6 @@
 /**
  * dashboard.ts - Dashboard view KPI computation (pure, no DOM, unit-tested directly).
- * The rendering (stat cards, Chart.js visualizations) resides in src/components/dashboard-view.tsx (React).
+ * The rendering (stat cards, filters, bar breakdowns) resides in src/components/dashboard-view.tsx (React).
  *
  * Kept as a separate plain .ts module (rather than folded into dashboard-view.tsx) so the test
  * suite can still import computeDashboardStats through plain test runners: Node's built-in

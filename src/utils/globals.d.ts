@@ -1,8 +1,8 @@
 // Ambient declarations for globals that come from outside our own ES modules: browser APIs (File
-// System Access) not yet in TypeScript's default DOM lib types. Chart.js and xlsx used to be
-// vendored scripts loaded as plain non-module <script> tags — both are real npm imports now (see
-// dashboard-view.tsx's "chart.js/auto" import and excel-export.ts's dynamic import("xlsx")), so
-// every app-owned function/value is a real import.
+// System Access) not yet in TypeScript's default DOM lib types. xlsx (and Chart.js, since
+// removed: the dashboard draws its own bars) used to be vendored scripts loaded as plain
+// non-module <script> tags; xlsx is a real npm import now (excel-export.ts's dynamic
+// import("xlsx")), so every app-owned function/value is a real import.
 
 declare global {
   interface Window {

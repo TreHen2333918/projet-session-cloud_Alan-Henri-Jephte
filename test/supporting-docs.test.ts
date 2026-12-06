@@ -5,9 +5,14 @@ import { dom } from "./dom-mock.ts";
 
 test.after(() => dom.window.close());
 
-import { listFolderEntries, writeFilesToFolder } from "../src/activities-dom/supporting-docs/actions.ts";
+import { listFolderEntries, uploadLegacyFolder } from "../src/activities-dom/supporting-docs/actions.ts";
 import { renderSupportingDocsStatus } from "../src/activities-dom/supporting-docs/status.ts";
 import { setAppState } from "../src/state/state.ts";
+import { getActivityById as getActivityByIdTyped } from "../src/state/activities-repository.ts";
+
+const getActivityById = (id: string): any => getActivityByIdTyped(id);
+import { setAttachmentBackend, type AttachmentBackend } from "../src/services/attachments.ts";
+import { setFilePicker } from "../src/activities-dom/pick-files.ts";
 
 // --- Mock File System Access API primitives -------------------------------------------------
 
@@ -115,149 +120,173 @@ test("listFolderEntries sorts by relativePath then name", async () => {
 
 // --- writeFilesToFolder: drag-and-drop upload ------------------------------------------------
 
-test("writeFilesToFolder writes each dropped file into the folder root and reports how many succeeded", async () => {
-  const root = new MockDirectoryHandle("root", []);
-  const dropped = [makeFile("recu.pdf", "contenu-recu"), makeFile("photo.png", "contenu-photo")];
+// --- renderSupportingDocsStatus: shared files (Supabase Storage) -----------------------------
 
-  const result = await writeFilesToFolder(root, dropped);
+function memoryBackend(): AttachmentBackend & { files: Map<string, Blob>; removed: string[] } {
+  const files = new Map<string, Blob>();
+  const removed: string[] = [];
+  return {
+    files,
+    removed,
+    async upload(path, file) {
+      files.set(path, file);
+    },
+    async download(path) {
+      const blob = files.get(path);
+      if (!blob) throw new Error("Object not found");
+      return blob;
+    },
+    async remove(paths) {
+      paths.forEach(p => {
+        removed.push(p);
+        files.delete(p);
+      });
+    }
+  };
+}
 
-  assert.equal(result.written, 2);
-  assert.deepEqual(result.failed, []);
-  const entries = await listFolderEntries(root);
-  assert.deepEqual(entries.map(e => e.name).sort(), ["photo.png", "recu.pdf"]);
-});
-
-test("writeFilesToFolder refuses to write when readwrite permission is denied", async () => {
-  const root = new MockDirectoryHandle("root", [], /* readwriteGranted */ false);
-  const dropped = [makeFile("recu.pdf")];
-
-  const result = await writeFilesToFolder(root, dropped);
-
-  assert.equal(result.written, 0);
-  assert.deepEqual(result.failed, ["recu.pdf"]);
-  const entries = await listFolderEntries(root);
-  assert.equal(entries.length, 0);
-});
-
-// --- renderSupportingDocsStatus: search/sort UI and drop zone --------------------------------
+function cloudFile(name: string, uploaded_at: string, size = 10) {
+  return { path: `activites/act-1/justificatifs/${name}`, name, size, type: "application/pdf", uploaded_at, uploaded_by: "a@b.ca" };
+}
 
 function makeActivity(overrides: any = {}) {
   return {
     id: "act-1",
-    supporting_docs: { folder_link_id: "", linked_at: "" },
+    supporting_docs: { folder_link_id: "", linked_at: "", files: [] },
     ...overrides
   };
 }
 
 function setupContainer() {
-  document.body.innerHTML = `<div id="supporting-docs-status"></div>`;
+  document.body.innerHTML = `
+    <div id="supporting-docs-status"></div>
+    <div id="activity-state-bar"></div>
+    <input id="form-activity-internal-id" value="" />
+    <table><tbody id="activities-table-body"></tbody></table>
+    <div id="activities-empty-placeholder"></div>
+    <button id="activities-reset-filters-btn"></button>
+  `;
   return document.getElementById("supporting-docs-status")!;
 }
 
-test.before(() => {
-  setAppState({ activities: [], settings: {}, favorites: [] } as any);
-});
+function useActivity(act: any) {
+  setAppState({ activities: [act], settings: {}, favorites: [] } as any);
+}
 
-test("renderSupportingDocsStatus (unlinked) shows the 'link a folder' action only", async () => {
-  (window as any).showDirectoryPicker = async () => new MockDirectoryHandle("root");
+const flush = () => new Promise(r => setTimeout(r, 0));
+
+test("renderSupportingDocsStatus (no file) offers to add files and shows the drop zone", async () => {
+  setAttachmentBackend(memoryBackend());
   const container = setupContainer();
-
   await renderSupportingDocsStatus(makeActivity());
 
-  assert.match(container.innerHTML, /Aucun dossier lié/);
-  assert.ok(container.querySelector("#supporting-docs-link-btn"));
+  assert.match(container.innerHTML, /Aucune pièce justificative/);
+  assert.ok(container.querySelector("#supporting-docs-add-btn"));
+  assert.ok(container.querySelector("#supporting-docs-dropzone"));
   assert.equal(container.querySelector("#supporting-docs-search"), null);
 });
 
-test("renderSupportingDocsStatus (linked) renders the search/sort toolbar, the drop zone, and every listed file", async () => {
-  (window as any).showDirectoryPicker = async () => new MockDirectoryHandle("root");
+test("renderSupportingDocsStatus disables adding and says why when storage is unavailable", async () => {
+  setAttachmentBackend(null);
   const container = setupContainer();
+  await renderSupportingDocsStatus(makeActivity());
 
-  const root = new MockDirectoryHandle("root", [
-    new MockFileHandle(makeFile("facture-avril.pdf", "x", new Date("2026-04-01").getTime())),
-    new MockFileHandle(makeFile("recu-janvier.pdf", "x", new Date("2026-01-01").getTime()))
-  ]);
-  const { idbSetSupportingDocsFolder } = await import("../src/activities-dom/supporting-docs/db.ts");
-  await idbSetSupportingDocsFolder("link-1", { handle: root, name: "root" });
-
-  const act = makeActivity({ supporting_docs: { folder_link_id: "link-1", linked_at: "2026-01-01" } });
-  await renderSupportingDocsStatus(act);
-
-  assert.ok(container.querySelector("#supporting-docs-search"));
-  assert.ok(container.querySelector("#supporting-docs-sort"));
-  assert.ok(container.querySelector("#supporting-docs-dropzone"));
-  const items = container.querySelectorAll(".supporting-docs-list li");
-  assert.equal(items.length, 2);
+  assert.equal((container.querySelector("#supporting-docs-add-btn") as HTMLButtonElement).disabled, true);
+  assert.equal(container.querySelector("#supporting-docs-dropzone"), null);
+  assert.match(container.innerHTML, /Connectez-vous/);
 });
 
-test("renderSupportingDocsStatus search box filters the visible list without touching the disk again", async () => {
-  (window as any).showDirectoryPicker = async () => new MockDirectoryHandle("root");
+test("renderSupportingDocsStatus lists the shared files with search and sort", async () => {
+  setAttachmentBackend(memoryBackend());
   const container = setupContainer();
-
-  const root = new MockDirectoryHandle("root", [
-    new MockFileHandle(makeFile("facture-avril.pdf")),
-    new MockFileHandle(makeFile("recu-janvier.pdf"))
-  ]);
-  const { idbSetSupportingDocsFolder } = await import("../src/activities-dom/supporting-docs/db.ts");
-  await idbSetSupportingDocsFolder("link-2", { handle: root, name: "root" });
-
-  const act = makeActivity({ supporting_docs: { folder_link_id: "link-2", linked_at: "2026-01-01" } });
+  const act = makeActivity({
+    supporting_docs: { files: [cloudFile("recu-janvier.pdf", "2026-01-01T00:00:00Z"), cloudFile("facture-avril.pdf", "2026-04-01T00:00:00Z")] }
+  });
   await renderSupportingDocsStatus(act);
 
-  const searchInput = container.querySelector("#supporting-docs-search") as HTMLInputElement;
-  searchInput.value = "facture";
-  searchInput.dispatchEvent(new (window as any).Event("input", { bubbles: true }));
+  const names = () => Array.from(container.querySelectorAll(".supporting-docs-list li > span:first-child")).map(el => el.textContent);
+  assert.deepEqual(names(), ["facture-avril.pdf", "recu-janvier.pdf"]);
+  assert.ok(container.querySelector("#supporting-docs-download-all-btn"));
 
-  const items = container.querySelectorAll(".supporting-docs-list li");
-  assert.equal(items.length, 1);
-  assert.match(container.querySelector(".supporting-docs-list")!.textContent!, /facture-avril\.pdf/);
+  const sort = container.querySelector("#supporting-docs-sort") as HTMLSelectElement;
+  sort.value = "date-asc";
+  sort.dispatchEvent(new window.Event("change"));
+  assert.deepEqual(names(), ["recu-janvier.pdf", "facture-avril.pdf"]);
+
+  const search = container.querySelector("#supporting-docs-search") as HTMLInputElement;
+  search.value = "facture";
+  search.dispatchEvent(new window.Event("input"));
+  assert.deepEqual(names(), ["facture-avril.pdf"]);
 });
 
-test("renderSupportingDocsStatus sort select reorders the visible list by date", async () => {
-  (window as any).showDirectoryPicker = async () => new MockDirectoryHandle("root");
+test("adding files uploads them and appends them to the activity", async () => {
+  const backend = memoryBackend();
+  setAttachmentBackend(backend, "marie@exemple.ca");
+  const act = makeActivity({ supporting_docs: { files: [cloudFile("ancien.pdf", "2026-01-01T00:00:00Z")] } });
+  useActivity(act);
   const container = setupContainer();
-
-  const root = new MockDirectoryHandle("root", [
-    new MockFileHandle(makeFile("recent.pdf", "x", new Date("2026-06-01").getTime())),
-    new MockFileHandle(makeFile("ancien.pdf", "x", new Date("2020-01-01").getTime()))
-  ]);
-  const { idbSetSupportingDocsFolder } = await import("../src/activities-dom/supporting-docs/db.ts");
-  await idbSetSupportingDocsFolder("link-3", { handle: root, name: "root" });
-
-  const act = makeActivity({ supporting_docs: { folder_link_id: "link-3", linked_at: "2026-01-01" } });
+  setFilePicker(async () => [new File(["a"], "reçu 1.pdf"), new File(["b"], "reçu 2.pdf")]);
   await renderSupportingDocsStatus(act);
 
-  const sortSelect = container.querySelector("#supporting-docs-sort") as HTMLSelectElement;
-  sortSelect.value = "date-desc";
-  sortSelect.dispatchEvent(new (window as any).Event("change", { bubbles: true }));
+  (container.querySelector("#supporting-docs-add-btn") as HTMLButtonElement).click();
+  for (let i = 0; i < 5; i++) await flush();
 
-  const names = Array.from(container.querySelectorAll(".supporting-docs-list li span:first-of-type")).map(el => el.textContent);
-  assert.equal(names[0], "recent.pdf");
+  const files = getActivityById("act-1").supporting_docs.files;
+  assert.deepEqual(files.map((f: any) => f.name), ["ancien.pdf", "reçu 1.pdf", "reçu 2.pdf"]);
+  assert.equal(files[2].uploaded_by, "marie@exemple.ca");
+  assert.equal(backend.files.size, 2);
+  setFilePicker(null);
 });
 
-test("dropping files onto the drop zone writes them into the linked folder and refreshes the list", async () => {
-  (window as any).showDirectoryPicker = async () => new MockDirectoryHandle("root");
+test("removing a file asks first, then deletes it for everyone", async () => {
+  const backend = memoryBackend();
+  setAttachmentBackend(backend);
+  const doc = cloudFile("facture.pdf", "2026-01-01T00:00:00Z");
+  backend.files.set(doc.path, new Blob(["x"]));
+  const act = makeActivity({ supporting_docs: { files: [doc] } });
+  useActivity(act);
   const container = setupContainer();
-
-  const root = new MockDirectoryHandle("root", [new MockFileHandle(makeFile("existant.pdf"))]);
-  const { idbSetSupportingDocsFolder } = await import("../src/activities-dom/supporting-docs/db.ts");
-  await idbSetSupportingDocsFolder("link-4", { handle: root, name: "root" });
-
-  const act = makeActivity({ supporting_docs: { folder_link_id: "link-4", linked_at: "2026-01-01" } });
   await renderSupportingDocsStatus(act);
 
-  assert.equal(container.querySelectorAll(".supporting-docs-list li").length, 1);
+  (window as any).confirm = () => true;
+  (container.querySelector("[data-supporting-doc-remove-idx]") as HTMLButtonElement).click();
+  for (let i = 0; i < 3; i++) await flush();
 
-  const dropzone = document.getElementById("supporting-docs-dropzone")!;
-  const dropEvent = new (window as any).Event("drop", { bubbles: true, cancelable: true });
-  (dropEvent as any).dataTransfer = { files: [makeFile("nouveau.pdf", "contenu")] };
-  dropzone.dispatchEvent(dropEvent);
+  assert.deepEqual(getActivityById("act-1").supporting_docs.files, []);
+  assert.deepEqual(backend.removed, [doc.path]);
+});
 
-  // writeFilesToFolder + the subsequent full re-render are both async; give them a tick.
-  await new Promise(resolve => setTimeout(resolve, 20));
+test("an old local folder is flagged, and uploading it shares every file then forgets the link", async () => {
+  const backend = memoryBackend();
+  setAttachmentBackend(backend);
+  const root = new MockDirectoryHandle("Justificatifs", [
+    new MockFileHandle(makeFile("facture.pdf")),
+    new MockDirectoryHandle("2026", [new MockFileHandle(makeFile("recu.pdf"))])
+  ]);
+  const { idbSetSupportingDocsFolder } = await import("../src/activities-dom/supporting-docs/db.ts");
+  await idbSetSupportingDocsFolder("legacy-folder", { handle: root, name: "Justificatifs" });
+  const act = makeActivity({ supporting_docs: { folder_link_id: "legacy-folder", linked_at: "2026-01-01", files: [] } });
+  useActivity(act);
+  const container = setupContainer();
+  await renderSupportingDocsStatus(act);
+  assert.match(container.innerHTML, /Dossier local, à téléverser/);
 
-  const refreshedContainer = document.getElementById("supporting-docs-status")!;
-  const items = refreshedContainer.querySelectorAll(".supporting-docs-list li");
-  assert.equal(items.length, 2);
-  assert.match(refreshedContainer.querySelector(".supporting-docs-list")!.textContent!, /nouveau\.pdf/);
+  await uploadLegacyFolder("act-1");
+
+  const docs = getActivityById("act-1").supporting_docs;
+  assert.equal(docs.folder_link_id, "");
+  assert.deepEqual(docs.files.map((f: any) => f.name).sort(), ["2026_recu.pdf", "facture.pdf"]);
+  assert.equal(backend.files.size, 2);
+});
+
+test("an old local folder linked on another computer is kept and nothing is uploaded", async () => {
+  const backend = memoryBackend();
+  setAttachmentBackend(backend);
+  useActivity(makeActivity({ supporting_docs: { folder_link_id: "elsewhere", files: [] } }));
+  setupContainer();
+
+  await uploadLegacyFolder("act-1");
+
+  assert.equal(getActivityById("act-1").supporting_docs.folder_link_id, "elsewhere");
+  assert.equal(backend.files.size, 0);
 });

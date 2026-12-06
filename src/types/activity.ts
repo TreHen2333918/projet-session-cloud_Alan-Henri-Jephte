@@ -86,24 +86,40 @@ export interface DistributionRow {
   reference?: string;
 }
 
+/** Fichier partagé dans Supabase Storage (voir services/attachments.ts). */
+export interface ActivityCloudFile {
+  path: string;
+  name: string;
+  size: number;
+  type: string;
+  uploaded_at: string;
+  uploaded_by: string;
+}
+
 interface SubmissionInfo {
+  /** Ancien lien vers un fichier du poste (File System Access API), à téléverser. */
   file_link_id?: string;
+  file?: ActivityCloudFile | null;
   generated_at?: string;
   sent_at?: string;
 }
 
 interface ContractInfo {
   file_link_id?: string;
+  file?: ActivityCloudFile | null;
   approved_at?: string;
 }
 
 interface FormLinkInfo {
   file_link_id?: string;
+  file?: ActivityCloudFile | null;
   linked_at?: string;
 }
 
 interface SupportingDocsInfo {
+  /** Ancien lien vers un dossier du poste, à téléverser. */
   folder_link_id?: string;
+  files?: ActivityCloudFile[];
   linked_at?: string;
 }
 

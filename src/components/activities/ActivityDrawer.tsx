@@ -29,6 +29,7 @@ import { populateDropdowns } from "../../navigation.ts";
 
 let openDrawerSubscriber: ((id: string, calendarReturn?: any, initialTab?: string) => void) | null = null;
 let closeDrawerSubscriber: (() => void) | null = null;
+let renameDrawerSubscriber: ((oldId: string, newId: string) => void) | null = null;
 
 export function isActivityDrawerSubscribed(): boolean {
   return openDrawerSubscriber !== null;
@@ -43,6 +44,14 @@ export function triggerOpenActivityDrawer(id: string, calendarReturn: any = null
 export function triggerCloseActivityDrawer(): void {
   if (closeDrawerSubscriber) {
     closeDrawerSubscriber();
+  }
+}
+
+// The open activity changed number (a colleague saved an activity with the same number first —
+// see renameLocalActivity in state/state.ts): keep the drawer pointed at it under its new id.
+export function triggerRenameOpenActivity(oldId: string, newId: string): void {
+  if (renameDrawerSubscriber) {
+    renameDrawerSubscriber(oldId, newId);
   }
 }
 
@@ -142,9 +151,14 @@ export const ActivityDrawer: React.FC = () => {
       clearDrawerUiState();
     };
 
+    renameDrawerSubscriber = (oldId: string, newId: string) => {
+      setActivityId(current => (current === oldId ? newId : current));
+    };
+
     return () => {
       openDrawerSubscriber = null;
       closeDrawerSubscriber = null;
+      renameDrawerSubscriber = null;
     };
   }, []);
 
@@ -529,7 +543,7 @@ export const ActivityDrawer: React.FC = () => {
             {/* TAB: Formulaire */}
             <div id="activity-tab-panel-form" className={`activity-tab-panel ${activeTab === "form" ? "active" : ""}`}>
               <div style={{ marginBottom: "16px", fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                Liez le formulaire PDF rempli pour cette réservation afin de pouvoir le consulter en tout temps.
+                Ajoutez le formulaire PDF rempli pour cette réservation : toute l'équipe peut le consulter.
               </div>
               <div className="distribution-section">
                 <div className="distribution-header">
@@ -546,11 +560,11 @@ export const ActivityDrawer: React.FC = () => {
               className={`activity-tab-panel ${activeTab === "supporting-docs" ? "active" : ""}`}
             >
               <div style={{ marginBottom: "16px", fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                Liez un dossier contenant les pièces justificatives de cette activité (factures, reçus, etc.) afin de les consulter en tout temps.
+                Ajoutez les pièces justificatives de cette activité (factures, reçus, etc.) : toute l'équipe peut les consulter.
               </div>
               <div className="distribution-section">
                 <div className="distribution-header">
-                  <span className="field-label">Dossier de pièces justificatives</span>
+                  <span className="field-label">Pièces justificatives</span>
                 </div>
                 <div id="supporting-docs-status" />
               </div>

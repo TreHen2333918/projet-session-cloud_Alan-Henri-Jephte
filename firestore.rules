@@ -1,18 +1,96 @@
-rules_version='2'
+rules_version = '2';
+
+// Règles de sécurité de la base partagée (voir ACTIONS_FIREBASE.md pour le déploiement).
+//
+// Un seul rôle : toute personne connectée avec un compte courriel + mot de passe du projet a
+// accès à toutes les données de l'équipe. Les connexions anonymes et tout le reste sont refusés.
+// Les comptes sont créés par l'administration du projet ; l'inscription publique doit être
+// désactivée dans la console (Authentication > Paramètres > Actions des utilisateurs), sinon
+// n'importe qui pourrait se créer un compte et lire les données.
+//
+// Collections écrites par l'application (src/services/firebase/cloud-adapter.ts) :
+//   config/settings         configuration commune (salles, départements, tarifs, comptes...)
+//   activities/{id}         une activité par document, avec _meta (auteur, heure, jeton de création)
+//   activityVersions/{id}   historique des versions d'une activité
+//   reconDecisions/{key}    décisions du rapprochement GL
+//   users/{uid}             préférences d'une personne (thème, favoris, période choisie)
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      // This rule allows anyone with your database reference to view, edit,
-      // and delete all data in your database. It is useful for getting
-      // started, but it is configured to expire after 30 days because it
-      // leaves your app open to attackers. At that time, all client
-      // requests to your database will be denied.
-      //
-      // Make sure to write security rules for your app before that time, or
-      // else all client requests to your database will be denied until you
-      // update your rules.
-      allow read, write: if request.time < timestamp.date(2026, 11, 17);
+
+    function isTeamMember() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0;
+      // Durcissement possible (liste blanche gérée dans la console, un document par courriel
+      // dans la collection « team ») : ajouter la ligne suivante dans le return ci-dessus.
+      //   && exists(/databases/$(database)/documents/team/$(request.auth.token.email))
     }
+
+    // Who wrote it, stamped by the server: the app sends updatedAt = serverTimestamp().
+    function stampedByCaller(meta) {
+      return meta is map
+        && meta.updatedBy == request.auth.token.email
+        && meta.updatedAt == request.time;
+    }
+
+    match /config/settings {
+      allow read: if isTeamMember();
+      allow create, update: if isTeamMember() && stampedByCaller(request.resource.data._meta);
+      allow delete: if false;
+    }
+
+    match /activities/{docId} {
+      allow read: if isTeamMember();
+
+      // A creation carries a token that starts with the creator's uid.
+      allow create: if isTeamMember()
+        && stampedByCaller(request.resource.data._meta)
+        && request.resource.data._meta.createdBy == request.auth.token.email
+        && request.resource.data._meta.createdToken is string
+        && request.resource.data._meta.createdToken.matches(request.auth.uid + '-.+');
+
+      // The creation token and author never change. Two people creating the same activity number
+      // at the same moment: the second write arrives as an update with another token and is
+      // refused, and that person's app renumbers its activity instead of overwriting the first.
+      // (Documents without _meta, imported by another tool, accept the first token sent.)
+      allow update: if isTeamMember()
+        && stampedByCaller(request.resource.data._meta)
+        && request.resource.data._meta.createdToken is string
+        && request.resource.data._meta.createdToken
+          == resource.data.get('_meta', {}).get('createdToken', request.resource.data._meta.createdToken)
+        && request.resource.data._meta.get('createdBy', '')
+          == resource.data.get('_meta', {}).get('createdBy', request.resource.data._meta.get('createdBy', ''));
+
+      // Deleting is a team decision (the app first moves activities to its recycle bin).
+      allow delete: if isTeamMember();
+    }
+
+    match /activityVersions/{versionId} {
+      allow read: if isTeamMember();
+      allow create, update: if isTeamMember()
+        && request.resource.data.author == request.auth.token.email
+        && request.resource.data.activityId is string;
+      allow delete: if isTeamMember();
+    }
+
+    match /reconDecisions/{key} {
+      allow read: if isTeamMember();
+      allow create, update: if isTeamMember()
+        && request.resource.data.author == request.auth.token.email
+        && request.resource.data.key is string;
+      allow delete: if isTeamMember();
+    }
+
+    // Each person reads and writes only their own preferences.
+    match /users/{uid} {
+      allow read, delete: if isTeamMember() && request.auth.uid == uid;
+      allow create, update: if isTeamMember()
+        && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email;
+    }
+
+    // Everything else is refused (no rule = no access).
   }
 }

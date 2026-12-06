@@ -1,0 +1,550 @@
+@use "mixins" as *;
+
+/* Small screens. The application was built for a desktop window; these rules adapt the same
+   screens to tablets (under 60rem, 960px) and phones (under 40rem, 640px) without changing the
+   desktop layout. Loaded last so they win over the component files. The 60rem breakpoint matches
+   COMPACT_NAV_QUERY in src/App.tsx. */
+
+/* Only used by the slide-in menu: hidden on wide screens. */
+.nav-toggle,
+.sidebar-close,
+.nav-backdrop {
+  display: none;
+}
+
+.global-search-wrapper {
+  width: 260px;
+}
+
+/* Grid items may shrink below their content (charts' canvases otherwise hold a track at the width
+   they were first drawn at). */
+.charts-grid > *,
+.stats-grid > * {
+  min-width: 0;
+}
+
+.backup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+/* ---------------------------------------------------------------- Tablets and phones */
+@media (max-width: 59.99rem) {
+  /* The page scrolls as a whole (header included) instead of each view scrolling inside a
+     fixed-height frame, which left too little room under the header on a small screen. */
+  .main-content {
+    min-width: 0; /* a flex item otherwise grows to its widest child instead of the screen */
+    overflow-y: auto;
+    overflow-x: clip;
+    overscroll-behavior-y: contain;
+  }
+
+  .view-container {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+    padding: 16px max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
+
+  .view-container:has(> .table-card) {
+    overflow-y: visible;
+  }
+
+  .view-section.active,
+  .table-card:has(.table-responsive),
+  #account-report-container {
+    flex: none;
+  }
+
+  .table-responsive,
+  #account-report-container {
+    flex: none;
+    overflow-y: visible;
+  }
+
+  /* Sidebar: a panel that slides in over the page from the menu button. */
+  .sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 1050;
+    width: min(18rem, calc(100% - 3rem));
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform var(--dur-short) var(--ease-out),
+      visibility 0s linear var(--dur-short);
+  }
+
+  .nav-open .sidebar {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform var(--dur-short) var(--ease-out),
+      visibility 0s;
+  }
+
+  .nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1049;
+    background-color: var(--overlay);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-short) var(--ease-out);
+  }
+
+  .nav-open .nav-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sidebar-header {
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+  }
+
+  .sidebar-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    margin-left: auto;
+    color: var(--sidebar-text-muted);
+    background: none;
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+
+    svg {
+      @include icon-svg(20px);
+    }
+
+    &:hover {
+      color: var(--text-light);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  .nav-menu {
+    flex-grow: 0;
+    margin-bottom: 24px;
+  }
+
+  .nav-item button {
+    min-height: 44px;
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+  }
+
+  /* Top bar */
+  .top-bar {
+    gap: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px
+      max(16px, env(safe-area-inset-left));
+  }
+
+  .top-bar-row {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .top-bar-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .top-bar-title {
+    font-size: 1.15rem;
+  }
+
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    margin-left: -4px;
+    color: var(--text-primary);
+    background: none;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+
+    svg {
+      @include icon-svg(22px);
+    }
+
+    &:hover {
+      background-color: var(--bg-main);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  .top-bar-actions {
+    flex-wrap: wrap;
+  }
+
+  .top-bar-row:first-child .top-bar-actions {
+    flex: 1 1 18rem;
+    justify-content: flex-end;
+  }
+
+  .global-search-container {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
+  .global-search-wrapper {
+    width: 100%;
+  }
+
+  .global-search-container .calendar-popover {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+
+  .period-selector-widget {
+    gap: 8px 12px;
+  }
+
+  .quarter-toggles {
+    flex-wrap: wrap;
+  }
+
+  .active-period-description {
+    flex-wrap: wrap;
+  }
+
+  /* Tables and their toolbars */
+  .table-toolbar {
+    position: static;
+    padding: 14px 16px;
+  }
+
+  .table-toolbar .search-wrapper {
+    width: 100%;
+  }
+
+  .filter-actions {
+    flex-wrap: wrap;
+  }
+
+  .reconcile-summary-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .backup-alert-banner {
+    margin: 12px 16px 0;
+    padding: 12px 16px;
+  }
+
+  .backup-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Activity record (drawer): tighter paddings, tabs scroll sideways. */
+  .drawer-header,
+  .activity-state-bar,
+  .drawer-content,
+  .drawer-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .drawer-content {
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+
+  .drawer-footer {
+    flex-wrap: wrap;
+  }
+
+  .activity-tabs {
+    padding: 0 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .activity-tab-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+/* ---------------------------------------------------------------- Phones */
+@media (max-width: 39.99rem) {
+  /* Sync status: icon only, the label stays for screen readers and in the tooltip. */
+  .sync-pill {
+    padding: 0 8px;
+  }
+
+  .sync-pill-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .top-bar-row:first-child .top-bar-actions {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+  }
+
+  /* Compact header: icon-only quick access, "T1".."T4" without the months (in their tooltip and
+     in the period line below), visually hidden labels (still read by screen readers). */
+  .quick-access-label,
+  .period-label,
+  .quarter-months {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  #quick-access-toggle-btn {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+
+  .quarter-toggle {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  /* Activities: the columns needed to recognise an activity; COBA, bar, hostesses, technical
+     director and reference stay in the activity's record, one tap away. */
+  .activities-table th:nth-child(3),
+  .activities-table td:nth-child(3),
+  .activities-table th:nth-child(6),
+  .activities-table td:nth-child(6),
+  .activities-table th:nth-child(7),
+  .activities-table td:nth-child(7),
+  .activities-table th:nth-child(8),
+  .activities-table td:nth-child(8),
+  .activities-table th:nth-child(9),
+  .activities-table td:nth-child(9) {
+    display: none;
+  }
+
+  .reconcile-summary-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Banners: message above its buttons. */
+  .backup-alert-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  /* The activity record and the dialogs take the whole screen. */
+  .drawer {
+    top: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    transform: translateY(16px);
+  }
+
+  .drawer.active {
+    transform: none;
+  }
+
+  .drawer-header {
+    border-radius: 0;
+    padding-top: max(14px, env(safe-area-inset-top));
+    padding-bottom: 14px;
+  }
+
+  .drawer-footer {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .modal,
+  .excel-export-modal {
+    width: calc(100% - 24px);
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+  }
+
+  .form-group-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Multi-column entry rows (fees, staff, distributions) keep their columns and scroll
+     sideways instead of being squeezed below a usable width. */
+  .drawer .distribution-section {
+    overflow-x: auto;
+  }
+
+  .drawer .distribution-row {
+    min-width: 40rem;
+  }
+
+  .stat-card,
+  .chart-card {
+    padding: 18px;
+  }
+
+  /* Calendar: full screen, room chips scroll sideways, compact month grid. */
+  .calendar-modal {
+    top: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    transform: translateY(16px);
+  }
+
+  .calendar-modal.active {
+    transform: none;
+  }
+
+  .calendar-modal .modal-header {
+    padding-top: max(14px, env(safe-area-inset-top));
+  }
+
+  .calendar-modal .modal-content {
+    padding: 14px 12px;
+  }
+
+  .calendar-modal .modal-footer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .event-calendar-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .event-calendar-header {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .event-calendar-month-label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .calendar-nav-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .event-calendar-view-switch {
+    justify-content: space-between;
+  }
+
+  .event-calendar-view-btn {
+    flex: 1;
+    min-height: 36px;
+  }
+
+  .event-calendar-legend {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    align-self: stretch;
+    max-width: none;
+    margin-inline: -12px;
+    padding: 2px 12px 6px;
+    scrollbar-width: none;
+  }
+
+  .event-calendar-grid-month,
+  .calendar-modal .event-calendar-grid:not(.event-calendar-grid-day):not(.event-calendar-grid-list) {
+    gap: 2px;
+  }
+
+  .event-calendar-day-header {
+    font-size: 0.65rem;
+  }
+
+  .event-calendar-cell {
+    min-height: 58px;
+    padding: 2px;
+  }
+
+  .event-calendar-cell.tall {
+    min-height: 110px;
+  }
+
+  .event-calendar-event {
+    padding: 1px 3px;
+    font-size: 0.6rem;
+  }
+
+  .event-calendar-day-item {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .event-calendar-day-item-time {
+    width: auto;
+  }
+
+  .chart-card {
+    min-height: 300px;
+  }
+}
+
+/* Touch screens: 16px text in fields (iOS zooms into smaller ones) and larger targets. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .quarter-toggle {
+    min-height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .nav-open .sidebar,
+  .nav-backdrop {
+    transition: none;
+  }
+}

@@ -47,12 +47,22 @@ export interface ExcelExportOptions {
     notes: boolean;
     accounts: string[]; // Selected account codes
     total_revenue: boolean;
+    // Added after the original template's columns (so its layout is unchanged). Optional: presets
+    // saved before they existed simply leave them out.
+    client_category?: boolean;
+    month?: boolean;
+    times?: boolean;
+    hours?: boolean;
+    moment?: boolean;
+    billing_status?: boolean;
   };
   sheets: {
     includeTotalRow: boolean;
     useExcelFormulas: boolean;
     includeRoomsSheet: boolean;
     includeSummarySheet: boolean;
+    includeMonthlySheet?: boolean;
+    includeCategorySheet?: boolean;
   };
 }
 
@@ -97,13 +107,21 @@ export function getDefaultExportOptions(): ExcelExportOptions {
       description: false,
       notes: false,
       accounts: (getAccounts() || []).map(a => a.code),
-      total_revenue: true
+      total_revenue: true,
+      client_category: true,
+      month: true,
+      times: false,
+      hours: true,
+      moment: true,
+      billing_status: true
     },
     sheets: {
       includeTotalRow: true,
       useExcelFormulas: true,
       includeRoomsSheet: true,
-      includeSummarySheet: false
+      includeSummarySheet: false,
+      includeMonthlySheet: true,
+      includeCategorySheet: true
     }
   };
 }
@@ -140,13 +158,21 @@ export function getQuarterEndExportOptions(): ExcelExportOptions {
       description: false,
       notes: false,
       accounts: (getAccounts() || []).filter(a => a.code.startsWith("892")).map(a => a.code),
-      total_revenue: true
+      total_revenue: true,
+      client_category: false,
+      month: false,
+      times: false,
+      hours: false,
+      moment: false,
+      billing_status: false
     },
     sheets: {
       includeTotalRow: true,
       useExcelFormulas: true,
       includeRoomsSheet: false,
-      includeSummarySheet: false
+      includeSummarySheet: false,
+      includeMonthlySheet: false,
+      includeCategorySheet: false
     }
   };
 }
