@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion des services communautaires : présentation aux clientes</title>
+<meta name="description" content="Diaporama de fin de session : contexte, fonctionnalités ajoutées, où dorment les données, démonstrations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add("js");</script>
+<style>
+/* Hallmark · shape: Index-First (diaporama, 13 planches) · genre: modern-minimal · theme: Blueprint (deal 2/3, seed diaporama-sentation-aux-clientes-c969·671ad7e3·2026-12-05·r0) · job: try · draw: 21eb05
+ * hero: Index (titre, une phrase, l'index des cinq parties) · nav: commandes du diaporama, masquées au repos · footer: cartouche sur chaque planche · imagery: the product (captures réelles, données de démonstration) · signature: le plan « Où dorment vos données », points placés par coordonnées, distances calculées · blueprint: cyanotype
+ * axes: mid/geometric-sans/neutral · posture: drenched · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 · weakest: H, les planches de captures se ressemblent ; chacune tient une seule idée et trois repères numérotés au plus, et le plan des données casse la série */
+/* Hallmark · waive 49b · les deux liens sont l’adresse complète du dépôt GitHub, coupée aux barres obliques par wbr · les clientes doivent pouvoir recopier l’adresse du dépôt montrée sur la planche des démonstrations */
+/* Hallmark · waive 84 · la console Firebase demande un compte que l’équipe qui a fait le diaporama n’a pas ; schéma de la structure, valeurs de démonstration · Henri ouvre la vraie console en direct à la planche 10, le schéma sert de secours */
+
+:root {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem; --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
+  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: oklch(35% 0.105 256); --color-paper-2: oklch(31% 0.10 257); --color-paper-3: oklch(26.5% 0.095 258);
+  --color-ink: oklch(97% 0.012 240); --color-ink-2: oklch(90% 0.025 242); --color-muted: oklch(80% 0.045 244);
+  --color-rule: oklch(93% 0.02 240 / 0.85); --color-rule-2: oklch(93% 0.02 240 / 0.32);
+  --color-grid: oklch(97% 0.01 240 / 0.09); --color-grid-2: oklch(97% 0.01 240 / 0.2);
+  --color-accent: oklch(97% 0.012 240); --color-accent-ink: oklch(33% 0.105 256); --color-focus: oklch(97% 0.012 240);
+  --color-clear: oklch(35% 0.105 256 / 0);
+  --color-grid-faint: oklch(97% 0.01 240 / 0.02); --color-grid-faint-2: oklch(97% 0.01 240 / 0.045); --color-hl: oklch(97% 0.012 240 / 0.22);
+  --font-display: "Chakra Petch", ui-sans-serif, sans-serif; --font-body: "IBM Plex Sans", ui-sans-serif, sans-serif;
+  --font-outlier: "IBM Plex Mono", ui-monospace, monospace;
+  --radius-card: 0; --radius-pill: 0; --rule-hair: 1px; --rule-heavy: 2px; --shadow-card: none;
+  --tracking-display: -0.012em; --display-weight: 600; --sheet-inset: 20px; --tick: 14px;
+}
+
+/* Base (Floor) */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { scrollbar-color: var(--color-muted) var(--color-paper); }
+body { --u: min(1vw, calc(100dvh * 16 / 900), 15.2px); margin: 0; background-color: var(--color-paper-3); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+::selection { background: color-mix(in oklab, var(--color-accent) 22%, var(--color-clear)); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
+a:hover { text-decoration-color: var(--color-clear); }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-synthesis: none; letter-spacing: var(--tracking-display); line-height: 1.05; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+h1, h2 { text-transform: uppercase; line-height: 1.02; }
+p, figcaption, li, td, dd { text-wrap: pretty; }
+p { margin: 0; }
+img { max-width: 100%; height: auto; display: block; }
+svg { display: block; }
+[hidden] { display: none !important; }
+button { font: inherit; }
+.num { font-family: var(--font-outlier); font-weight: 500; font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* La planche : une feuille 16:9, mise à l'échelle par l'unité --u (1 % de sa largeur). */
+.deck { display: block; }
+.slide { min-height: 100dvh; display: grid; place-items: center; padding-block: var(--space-lg); }
+.sheet { --u: 1cqw; position: relative; width: min(100%, calc(100dvh * 16 / 9), 1520px); aspect-ratio: 16 / 9; container-type: inline-size; background-color: var(--color-paper); }
+/* Trame de fond très légère, sous la planche et autour : 16 carreaux sur 9, subdivisés en 5 */
+body, .sheet { background-image: linear-gradient(var(--color-grid-faint-2) 1px, var(--color-clear) 1px), linear-gradient(90deg, var(--color-grid-faint-2) 1px, var(--color-clear) 1px), linear-gradient(var(--color-grid-faint) 1px, var(--color-clear) 1px), linear-gradient(90deg, var(--color-grid-faint) 1px, var(--color-clear) 1px); background-size: calc(6.25 * var(--u)) calc(6.25 * var(--u)), calc(6.25 * var(--u)) calc(6.25 * var(--u)), calc(1.25 * var(--u)) calc(1.25 * var(--u)), calc(1.25 * var(--u)) calc(1.25 * var(--u)); }
+.plate { position: absolute; inset: 0; padding: calc(3.6 * var(--u)) calc(4.4 * var(--u)) calc(7 * var(--u)); font-size: calc(1.45 * var(--u)); line-height: 1.45; }
+.plate::before { content: ""; position: absolute; inset: calc(1.25 * var(--u)); border: var(--rule-hair) solid var(--color-rule-2); pointer-events: none; }
+.body { position: relative; z-index: 1; height: 100%; display: grid; gap: calc(2.4 * var(--u)); align-content: start; }
+.body--split { grid-template-rows: auto minmax(0, 1fr); }
+.cols { display: grid; grid-template-columns: minmax(0, var(--a, 1fr)) minmax(0, var(--b, 1fr)); gap: calc(4 * var(--u)); align-items: start; min-height: 0; }
+.cols--center { align-items: center; align-content: center; height: 100%; }
+.center-self { align-self: center; }
+.end-self { align-self: end; }
+.stack { display: grid; gap: calc(1.6 * var(--u)); align-content: start; min-width: 0; }
+
+.plate h1 { font-size: calc(5.2 * var(--u)); max-width: none; }
+.plate h2 { font-size: calc(3.4 * var(--u)); max-width: 20ch; }
+.plate h3 { font-size: calc(1.75 * var(--u)); line-height: 1.2; max-width: 28ch; }
+.lead { font-size: calc(1.85 * var(--u)); line-height: 1.4; color: var(--color-ink-2); max-width: 30ch; }
+.label { font-size: calc(1.05 * var(--u)); font-weight: 500; line-height: 1.3; color: var(--color-muted); }
+.note { font-size: calc(1.15 * var(--u)); line-height: 1.45; color: var(--color-muted); max-width: 54ch; }
+.text { max-width: 40ch; }
+.actions { display: flex; flex-wrap: wrap; gap: calc(1 * var(--u)); }
+
+/* Commandes */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: max(48px, calc(3.4 * var(--u))); padding: 0 calc(1.8 * var(--u)); border: var(--rule-hair) solid var(--color-rule); border-radius: 0; background: none; color: var(--color-ink); font: 500 max(1rem, calc(1.25 * var(--u))) / 1 var(--font-body); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+.btn:hover { background: var(--color-paper-2); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; transition: none; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn--primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-accent-ink); }
+.btn--primary:hover { background: var(--color-ink-2); border-color: var(--color-ink-2); }
+.js-only { display: none !important; }
+html.js .js-only { display: inline-flex !important; }
+
+/* Cartouche de la planche */
+.cartouche { position: absolute; z-index: 2; right: calc(1.25 * var(--u)); bottom: calc(1.25 * var(--u)); display: flex; border-top: var(--rule-hair) solid var(--color-rule); border-left: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); }
+.cartouche > div { display: grid; gap: calc(0.1 * var(--u)); padding: calc(0.55 * var(--u)) calc(1.2 * var(--u)) calc(0.6 * var(--u)); border-right: var(--rule-hair) solid var(--color-rule-2); }
+.cartouche > div:last-child { border-right: 0; }
+.cartouche .label { font-size: calc(0.95 * var(--u)); }
+.cartouche .val { font-size: calc(1.15 * var(--u)); font-weight: 500; line-height: 1.25; white-space: nowrap; }
+
+/* Figures : captures du produit dans le double filet */
+.fig { position: relative; margin: 0; padding: calc(0.8 * var(--u)); border: var(--rule-hair) solid var(--color-rule); background: var(--color-paper-2); min-width: 0; }
+.fig::after { content: ""; position: absolute; inset: 5px; border: var(--rule-hair) solid var(--color-rule-2); pointer-events: none; }
+.fig img { width: 100%; height: auto; }
+.fig figcaption { margin-top: calc(0.7 * var(--u)); font-size: calc(1.05 * var(--u)); font-weight: 500; line-height: 1.35; color: var(--color-muted); }
+.shot { position: relative; }
+/* Repère : un cadre posé sur l'élément à regarder, son numéro en onglet */
+.hl { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); border: 2px solid var(--color-ink); box-shadow: 0 0 0 1px var(--color-paper-3), inset 0 0 0 1px var(--color-paper-3); pointer-events: none; }
+.hl::after { content: ""; position: absolute; inset: 0; background: var(--color-hl); opacity: 0; }
+.hl-n { position: absolute; left: -2px; bottom: 100%; width: calc(1.7 * var(--u)); height: calc(1.7 * var(--u)); display: grid; place-items: center; background: var(--color-ink); color: var(--color-accent-ink); font: 500 calc(1 * var(--u)) / 1 var(--font-outlier); box-shadow: 0 0 0 1px var(--color-paper-3); }
+.hl--tr .hl-n { left: auto; right: -2px; }
+.hl--l .hl-n { left: auto; right: 100%; bottom: auto; top: -2px; }
+.hl--r .hl-n { left: 100%; bottom: auto; top: -2px; }
+.keys { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(1.2 * var(--u)); }
+.keys li { display: grid; grid-template-columns: calc(2.1 * var(--u)) minmax(0, 1fr); gap: calc(1 * var(--u)); align-items: start; max-width: 36ch; }
+.keys .k { width: calc(2.1 * var(--u)); height: calc(2.1 * var(--u)); display: grid; place-items: center; background: var(--color-ink); color: var(--color-accent-ink); font: 500 calc(1.1 * var(--u)) / 1 var(--font-outlier); }
+.keys p { padding-top: calc(0.15 * var(--u)); }
+
+/* Registres : tables à filets */
+.register { width: 100%; border-collapse: collapse; font-size: calc(1.5 * var(--u)); line-height: 1.35; }
+.register th { text-align: left; font-weight: 500; font-size: calc(1.05 * var(--u)); color: var(--color-muted); padding: 0 calc(1 * var(--u)) calc(0.7 * var(--u)); border-bottom: var(--rule-heavy) solid var(--color-rule); }
+.register td { padding: calc(1.05 * var(--u)) calc(1 * var(--u)); border-bottom: var(--rule-hair) solid var(--color-rule-2); vertical-align: baseline; }
+.register .n { font-family: var(--font-outlier); font-weight: 500; color: var(--color-muted); width: calc(4.4 * var(--u)); }
+.register .t { font-weight: 500; }
+.register .r { text-align: right; font-family: var(--font-outlier); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.register tr.total td { border-top: var(--rule-heavy) solid var(--color-rule); border-bottom: 0; font-weight: 500; }
+.register a { text-decoration-color: var(--color-rule-2); }
+.register a:hover { text-decoration-color: var(--color-ink); }
+.register a:focus-visible { outline-offset: 4px; }
+.sheet--register { background-color: var(--color-paper-2); }
+.sheet--register .cartouche { background: var(--color-paper-2); }
+
+/* Trame, sous un dessin ou des données seulement */
+.grid { background-color: var(--color-paper); background-image: linear-gradient(var(--color-grid-2) 1px, var(--color-clear) 1px), linear-gradient(90deg, var(--color-grid-2) 1px, var(--color-clear) 1px), linear-gradient(var(--color-grid) 1px, var(--color-clear) 1px), linear-gradient(90deg, var(--color-grid) 1px, var(--color-clear) 1px); background-size: calc(6.25 * var(--u)) calc(6.25 * var(--u)), calc(6.25 * var(--u)) calc(6.25 * var(--u)), calc(1.25 * var(--u)) calc(1.25 * var(--u)), calc(1.25 * var(--u)) calc(1.25 * var(--u)); }
+
+/* Cote : un filet, une coche à 45° à chaque bout, la valeur au-dessus */
+.dim { position: relative; height: var(--rule-hair); background: var(--color-rule); margin-top: calc(2 * var(--u)); }
+.dim::before, .dim::after { content: ""; position: absolute; top: calc(var(--tick) / -2); width: var(--rule-hair); height: var(--tick); background: var(--color-rule); transform: rotate(45deg); }
+.dim::before { left: 0; }
+.dim::after { right: 0; }
+.dim > span { position: absolute; left: 0; right: 0; bottom: calc(0.45 * var(--u)); text-align: center; font: 500 calc(1 * var(--u)) / 1 var(--font-outlier); color: var(--color-ink-2); }
+
+/* 01 Index */
+.index { width: 100%; border-collapse: collapse; font-size: calc(1.4 * var(--u)); }
+.index caption { text-align: left; padding-bottom: calc(1 * var(--u)); }
+.index th { text-align: left; font-weight: 500; font-size: calc(1.05 * var(--u)); color: var(--color-muted); padding: 0 calc(0.9 * var(--u)) calc(0.7 * var(--u)); border-bottom: var(--rule-heavy) solid var(--color-rule); }
+.index td { padding: calc(1.05 * var(--u)) calc(0.9 * var(--u)); border-bottom: var(--rule-hair) solid var(--color-rule-2); vertical-align: baseline; }
+.index .n { font-family: var(--font-outlier); font-weight: 500; color: var(--color-muted); }
+.index .r { text-align: right; font-family: var(--font-outlier); font-weight: 500; white-space: nowrap; }
+.index a { font-weight: 500; white-space: nowrap; text-decoration-color: var(--color-rule-2); }
+.index a:hover { text-decoration-color: var(--color-ink); }
+.title-rule { height: var(--rule-heavy); background: var(--color-rule); width: calc(12 * var(--u)); transform-origin: left center; }
+
+/* 02 Contexte */
+.elevation { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: var(--rule-hair) solid var(--color-rule); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.elevation > div { display: grid; gap: calc(0.8 * var(--u)); align-content: start; padding: calc(1.6 * var(--u)) calc(2 * var(--u)) calc(1.8 * var(--u)) 0; }
+.elevation > div + div { border-left: var(--rule-heavy) solid var(--color-rule); padding-left: calc(2.4 * var(--u)); }
+.quote { margin: 0; display: grid; gap: calc(1.2 * var(--u)); max-width: 62ch; align-self: end; }
+.quote blockquote { margin: 0; font-size: calc(2.6 * var(--u)); line-height: 1.32; color: var(--color-ink); text-wrap: balance; }
+.quote figcaption { font-size: calc(1.1 * var(--u)); font-weight: 500; color: var(--color-muted); }
+
+/* 05 Téléphone */
+.phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(2.4 * var(--u)); align-items: start; }
+.phones .fig { padding: calc(0.7 * var(--u)); }
+.phones .fig img { aspect-ratio: 780 / 1688; height: auto; object-fit: cover; }
+.phones .frame { overflow: hidden; height: calc(36 * var(--u)); }
+.phones .frame img { width: 100%; height: auto; }
+
+/* 08 Exports */
+.month-table { padding: calc(1.4 * var(--u)) calc(1.6 * var(--u)) calc(1.2 * var(--u)); border: var(--rule-hair) solid var(--color-rule); }
+.month-table .register { font-size: calc(1.3 * var(--u)); }
+.month-table .register td, .month-table .register th { padding-inline: calc(0.7 * var(--u)); }
+.month-table .register td { padding-block: calc(0.55 * var(--u)); }
+
+/* 09 Plan */
+.plan-fig { padding: calc(1 * var(--u)); }
+.plan { width: 100%; height: auto; overflow: visible; }
+.plan .ln, .plan .dimln, .plan .tick { stroke: var(--color-rule); stroke-width: 1.5; fill: none; }
+.plan .ext { stroke: var(--color-rule-2); stroke-width: 1.5; fill: none; }
+.plan .flow { stroke: var(--color-ink-2); stroke-width: 2; stroke-dasharray: 6 7; fill: none; }
+.plan .mk { fill: var(--color-paper); stroke: var(--color-ink); stroke-width: 2; }
+.plan .mkf, .plan .packet, .plan .arrow { fill: var(--color-ink); }
+.plan .city { font: 500 30px var(--font-body); fill: var(--color-ink); }
+.plan .svc { font: 400 23px var(--font-body); fill: var(--color-ink-2); }
+.plan .code, .plan .dimtx { font: 500 20px var(--font-outlier); fill: var(--color-ink-2); }
+.plan .dx, .plan .pop { transform-box: fill-box; }
+.plan .pop { transform-origin: center; }
+.plan .packet { opacity: 0; }
+.places { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(1.4 * var(--u)); }
+.places li { display: grid; gap: calc(0.25 * var(--u)); padding-top: calc(1 * var(--u)); border-top: var(--rule-hair) solid var(--color-rule-2); }
+.places h3 { font-size: calc(1.6 * var(--u)); }
+.places .code { font: 500 calc(1.05 * var(--u)) / 1.3 var(--font-outlier); color: var(--color-muted); }
+
+/* 10 Base */
+.explorer { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.7fr) minmax(0, 1.6fr); border: var(--rule-hair) solid var(--color-rule); }
+.explorer > div { min-width: 0; padding: calc(1.1 * var(--u)) calc(1.3 * var(--u)) calc(1.3 * var(--u)); }
+.explorer > div + div { border-left: var(--rule-hair) solid var(--color-rule); }
+.explorer h3 { max-width: none; font-family: var(--font-body); font-weight: 500; font-size: calc(1.05 * var(--u)); color: var(--color-muted); letter-spacing: 0; padding-bottom: calc(0.7 * var(--u)); margin-bottom: calc(0.6 * var(--u)); border-bottom: var(--rule-heavy) solid var(--color-rule); }
+.explorer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(0.25 * var(--u)); }
+.explorer li { padding: calc(0.4 * var(--u)) calc(0.7 * var(--u)); font-size: calc(1.3 * var(--u)); line-height: 1.3; }
+.explorer li.on { background: var(--color-ink); color: var(--color-accent-ink); }
+.explorer li.on .label { color: var(--color-accent-ink); }
+.explorer code { font: 500 calc(1.35 * var(--u)) / 1.3 var(--font-outlier); }
+.explorer .label { display: block; font-size: calc(1.05 * var(--u)); }
+.fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: calc(0.8 * var(--u)) calc(1.4 * var(--u)); margin: 0; font-size: calc(1.3 * var(--u)); line-height: 1.3; }
+.fields dt { font: 500 calc(1.25 * var(--u)) / 1.3 var(--font-outlier); color: var(--color-muted); }
+.fields dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* 11 Sécurité */
+.layers { list-style: none; margin: 0; padding: 0; border-top: var(--rule-heavy) solid var(--color-rule); }
+.layers li { display: grid; grid-template-columns: calc(4.4 * var(--u)) minmax(0, 12fr) minmax(0, 20fr); gap: calc(1.2 * var(--u)); padding: calc(1.6 * var(--u)) 0; font-size: calc(1.65 * var(--u)); border-bottom: var(--rule-hair) solid var(--color-rule-2); align-items: baseline; }
+.layers .n { font-family: var(--font-outlier); font-weight: 500; color: var(--color-muted); }
+.layers .t { font-weight: 500; }
+.law { border: var(--rule-hair) solid var(--color-rule); padding: calc(2.2 * var(--u)) calc(2.4 * var(--u)); display: grid; gap: calc(1.2 * var(--u)); position: relative; font-size: calc(1.6 * var(--u)); line-height: 1.4; }
+.law::after { content: ""; position: absolute; inset: 5px; border: var(--rule-hair) solid var(--color-rule-2); pointer-events: none; }
+
+/* 12 Démonstration */
+.qrs { display: grid; grid-template-columns: repeat(2, max-content); gap: calc(3 * var(--u)); justify-content: end; }
+.qr { margin: 0; display: grid; gap: calc(0.9 * var(--u)); align-content: start; max-width: calc(19 * var(--u)); }
+.qr svg { width: calc(17 * var(--u)); height: auto; aspect-ratio: 1; }
+.qr .qr-bg { fill: var(--color-ink); }
+.qr .qr-dots { fill: var(--color-paper-3); }
+.qr figcaption { display: grid; gap: calc(0.3 * var(--u)); }
+.qr figcaption strong { font-weight: 500; font-size: calc(1.3 * var(--u)); }
+.qr a { font: 500 calc(1.05 * var(--u)) / 1.35 var(--font-outlier); overflow-wrap: anywhere; color: var(--color-ink-2); }
+.route { position: relative; list-style: none; margin: 0; padding: calc(2.6 * var(--u)) 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(1.6 * var(--u)); counter-reset: step; }
+.route::before { content: ""; position: absolute; left: 0; right: 0; top: calc(0.8 * var(--u)); height: var(--rule-hair); background: var(--color-rule); transform-origin: left center; }
+.route li { position: relative; display: grid; gap: calc(0.4 * var(--u)); align-content: start; font-size: calc(1.4 * var(--u)); line-height: 1.3; }
+.route li::before { content: ""; position: absolute; left: 0; top: calc(-1.8 * var(--u) - var(--tick) / 2); width: var(--rule-hair); height: var(--tick); background: var(--color-rule); transform: rotate(45deg); }
+.route .num { color: var(--color-muted); font-size: calc(1.05 * var(--u)); }
+
+/* 13 Merci */
+.team { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: var(--rule-heavy) solid var(--color-rule); }
+.team li { display: grid; gap: calc(0.4 * var(--u)); padding: calc(1.4 * var(--u)) calc(2 * var(--u)) calc(1.4 * var(--u)) 0; }
+.team li + li { border-left: var(--rule-hair) solid var(--color-rule-2); padding-left: calc(2 * var(--u)); }
+.team strong { font-family: var(--font-display); font-weight: 600; font-size: calc(2.4 * var(--u)); line-height: 1.1; letter-spacing: var(--tracking-display); }
+.links { display: grid; gap: calc(0.6 * var(--u)); }
+.links a { font: 500 calc(1.15 * var(--u)) / 1.4 var(--font-outlier); overflow-wrap: anywhere; color: var(--color-ink-2); }
+
+/* Diaporama : une planche à la fois (écran large, script actif) */
+html.js.deck .deck { position: fixed; inset: 0; }
+html.js.deck .slide { position: absolute; inset: 0; padding: 0; opacity: 0; visibility: hidden; transition: opacity var(--dur-long) var(--ease-out), visibility 0s linear var(--dur-long); }
+html.js.deck .slide.is-active { opacity: 1; visibility: visible; transition: opacity var(--dur-long) var(--ease-out), visibility 0s linear 0s; }
+html.js.deck.idle { cursor: none; }
+/* La trame reste fixe à l'écran : celles du fond, de la planche et des dessins tombent sur les mêmes lignes */
+html.js.deck body { --gx: calc((100vw - 100 * var(--u)) / 2); --gy: calc((100dvh - 56.25 * var(--u)) / 2); }
+html.js.deck body, html.js.deck .sheet, html.js.deck .grid { background-attachment: fixed; background-position: var(--gx) var(--gy); }
+
+.controls { display: none; }
+html.js.deck .controls { position: fixed; z-index: var(--z-toast); left: var(--space-md); bottom: var(--space-md); display: flex; align-items: center; gap: var(--space-2xs); padding: var(--space-2xs); background: var(--color-paper-3); border: var(--rule-hair) solid var(--color-rule-2); transition: opacity var(--dur-short) var(--ease-out); }
+html.js.deck.idle .controls:not(:focus-within):not(:hover) { opacity: 0; }
+.ctl { min-height: 44px; min-width: 44px; padding: 0 var(--space-sm); border: var(--rule-hair) solid var(--color-rule-2); border-radius: 0; background: none; color: var(--color-ink); font: 500 var(--text-md) / 1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+.ctl:hover { background: var(--color-paper-2); }
+.ctl:active { transform: translateY(1px); }
+.ctl:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; transition: none; }
+.ctl:disabled { opacity: 0.4; cursor: not-allowed; }
+.ctl[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-accent-ink); }
+.counter { min-width: 8ch; padding: 0 var(--space-xs); text-align: center; font: 500 var(--text-md) / 1 var(--font-outlier); color: var(--color-ink-2); }
+
+.progress { display: none; }
+html.js.deck .progress { display: block; position: fixed; z-index: var(--z-sticky); left: 0; right: 0; top: 0; height: var(--rule-heavy); pointer-events: none; }
+.progress span { display: block; height: 100%; background: var(--color-ink); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform var(--dur-long) var(--ease-out); }
+
+.notes-panel { position: fixed; z-index: var(--z-modal); left: 0; right: 0; bottom: 0; max-height: 44dvh; overflow-y: auto; padding: var(--space-lg) var(--space-xl) calc(var(--space-xl) + 56px); background: var(--color-paper-3); border-top: var(--rule-heavy) solid var(--color-rule); font-size: var(--text-lg); line-height: 1.5; color: var(--color-ink); }
+.notes-panel p { max-width: 72ch; }
+.notes-panel p + p { margin-top: var(--space-xs); }
+.notes-panel .notes-head { font-size: var(--text-md); font-weight: 500; color: var(--color-muted); margin-bottom: var(--space-xs); }
+.hint { position: fixed; z-index: var(--z-tooltip); left: 50%; top: var(--space-lg); transform: translateX(-50%); width: max-content; max-width: min(90vw, 46ch); margin: 0; padding: var(--space-sm) var(--space-md); background: var(--color-paper-3); border: var(--rule-hair) solid var(--color-rule); color: var(--color-ink); font: 500 var(--text-md) / 1.4 var(--font-body); }
+.hint:empty { display: none; }
+
+/* Entrées des planches : opacité et transform seulement */
+@media (prefers-reduced-motion: no-preference) {
+  html.js.deck .slide.is-active .rv { animation: rise var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--d, 0) * 90ms + 140ms); }
+  html.js.deck .slide.is-active .dx { animation: draw-x 760ms var(--ease-out) both; animation-delay: calc(var(--d, 0) * 90ms + 140ms); transform-origin: left center; }
+  html.js.deck .slide.is-active .grid.rv { animation-name: fade; }
+  html.js.deck .slide.is-active .hl { animation: frame-in var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--d, 0) * 260ms + 700ms); }
+  html.js.deck .slide.is-active .hl::after { animation: frame-flash 1200ms var(--ease-out) both; animation-delay: calc(var(--d, 0) * 260ms + 1000ms); }
+  html.js.deck .slide.is-active .pop { animation: pop var(--dur-long) var(--ease-out) both; animation-delay: calc(var(--d, 0) * 110ms + 200ms); }
+  html.js.deck .slide.is-active .packet { animation: travel var(--t, 4.4s) linear infinite; animation-delay: var(--w, 0s); }
+  html.js.deck .slide.is-active .route::before { animation: draw-x 900ms var(--ease-out) both; animation-delay: 300ms; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes draw-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes frame-in { from { opacity: 0; transform: scale(1.14); } to { opacity: 1; transform: none; } }
+@keyframes frame-flash { 0%, 100% { opacity: 0; } 30% { opacity: 1; } }
+@keyframes travel { 0% { opacity: 0; transform: translateX(0); } 8% { opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; transform: translateX(var(--L)); } }
+
+/* Écran étroit ou vertical : les planches se suivent, en une colonne */
+@media (max-width: 60rem), (max-aspect-ratio: 5/4) {
+  .slide { min-height: 0; padding: 0; display: block; border-bottom: var(--rule-heavy) solid var(--color-paper-3); }
+  .sheet { --u: 11px; width: 100%; aspect-ratio: auto; }
+  .plate { position: relative; inset: auto; padding: calc(4 * var(--u)) calc(2.6 * var(--u)) calc(3 * var(--u)); }
+  .plate::before { inset: calc(1.25 * var(--u)); }
+  .body, .body--split { height: auto; grid-template-rows: none; }
+  .cols, .phones, .elevation, .team, .explorer, .route { grid-template-columns: minmax(0, 1fr); }
+  .elevation > div + div { border-left: 0; border-top: var(--rule-heavy) solid var(--color-rule); padding-left: 0; }
+  .team li + li, .explorer > div + div { border-left: 0; border-top: var(--rule-hair) solid var(--color-rule-2); padding-left: 0; }
+  .explorer > div + div { padding-left: calc(1.3 * var(--u)); }
+  .layers li { grid-template-columns: calc(4 * var(--u)) minmax(0, 1fr); }
+  .layers li > :last-child { grid-column: 2; }
+  .qrs { grid-template-columns: minmax(0, 1fr); justify-content: start; }
+  .route { padding-top: 0; gap: calc(1.4 * var(--u)); }
+  .route::before, .route li::before { display: none; }
+  .phones .frame { height: auto; }
+  .plate h1 { font-size: calc(3.4 * var(--u)); }
+  .plate h2 { font-size: calc(2.6 * var(--u)); }
+  .cartouche { position: relative; right: auto; bottom: auto; margin-top: calc(3 * var(--u)); flex-wrap: wrap; border-right: var(--rule-hair) solid var(--color-rule); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .cartouche .val { white-space: normal; }
+  .register, .index { font-size: calc(1.35 * var(--u)); }
+  .month-table { overflow-x: auto; }
+  .index thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .index tr { display: grid; grid-template-columns: calc(3.6 * var(--u)) minmax(0, 1fr); column-gap: calc(1 * var(--u)); padding-block: calc(1 * var(--u)); border-bottom: var(--rule-hair) solid var(--color-rule-2); }
+  .index td { padding: 0; border: 0; }
+  .index td:nth-child(n+3) { grid-column: 2; text-align: left; font: 500 calc(1.15 * var(--u)) / 1.4 var(--font-body); color: var(--color-muted); }
+  .index td[data-label]::before { content: attr(data-label) " : "; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .plan .packet { display: none; }
+}
+@media print {
+  @page { size: 16in 9in; margin: 0; }
+  body { background: var(--color-paper); }
+  .slide { min-height: 0; padding: 0; break-after: page; }
+  .sheet { width: 100%; }
+  .controls, .progress, .notes-panel { display: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span></span></div>
+
+<main class="deck" id="deck">
+
+<!-- 01 : Index -->
+<section class="slide" id="s1" data-speaker="Alan" aria-labelledby="t1">
+  <div class="sheet"><div class="plate">
+    <div class="body cols cols--center" style="--a: 11fr; --b: 9fr">
+      <div class="stack">
+        <h1 id="t1" class="rv" style="--d: 0">Gestion des services communautaires</h1>
+        <div class="title-rule dx" style="--d: 2"></div>
+        <p class="lead rv" style="--d: 3">Ce que nous avons ajouté, et où dorment vos données.</p>
+        <div class="actions rv" style="--d: 4">
+          <a class="btn btn--primary" href="#s2">Commencer</a>
+          <button class="btn js-only" type="button" data-action="fullscreen">Plein écran</button>
+        </div>
+      </div>
+      <table class="index rv" style="--d: 3">
+        <caption class="label">Index des parties</caption>
+        <thead><tr><th scope="col">N°</th><th scope="col">Partie</th><th scope="col">Présente</th><th scope="col" class="r">Planches</th></tr></thead>
+        <tbody>
+          <tr><td class="n">01</td><td><a href="#s2">Contexte</a></td><td data-label="Présente">Alan</td><td class="r" data-label="Planches">02</td></tr>
+          <tr><td class="n">02</td><td><a href="#s3">Fonctionnalités ajoutées</a></td><td data-label="Présente">Alan</td><td class="r" data-label="Planches">03 à 05</td></tr>
+          <tr><td class="n">03</td><td><a href="#s6">Fonctionnalités, suite</a></td><td data-label="Présente">Henri</td><td class="r" data-label="Planches">06 à 08</td></tr>
+          <tr><td class="n">04</td><td><a href="#s9">Où dorment les données</a></td><td data-label="Présente">Henri</td><td class="r" data-label="Planches">09 à 11</td></tr>
+          <tr><td class="n">05</td><td><a href="#s12">Démonstrations</a></td><td data-label="Présente">Jephté</td><td class="r" data-label="Planches">12 et 13</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Projet</span><span class="val">Cégep de Jonquière, session d’automne 2026</span></div>
+      <div><span class="label">Planche</span><span class="val num">01 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Alan</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="30 s">
+    <p>Bonjour. Nous sommes Alan, Henri et Jephté.</p>
+    <p>En une douzaine de minutes : le contexte, ce que nous avons ajouté à partir de votre liste de besoins, où dorment vos données, puis une démonstration en direct.</p>
+    <p>Henri prend la parole à la planche 6, Jephté à la planche 12.</p>
+  </template>
+</section>
+
+<!-- 02 : Contexte -->
+<section class="slide" id="s2" data-speaker="Alan" aria-labelledby="t2">
+  <div class="sheet"><div class="plate">
+    <div class="body" style="grid-template-rows: auto auto minmax(0, 1fr)">
+      <h2 id="t2" class="rv" style="--d: 0">Le point de départ</h2>
+      <div class="elevation rv" style="--d: 2">
+        <div>
+          <span class="label">Avant</span>
+          <h3>Un poste, un navigateur</h3>
+          <p class="text">Les données restaient sur l’ordinateur qui les avait saisies.</p>
+        </div>
+        <div>
+          <span class="label">Maintenant</span>
+          <h3>Une base partagée en ligne</h3>
+          <p class="text">Chaque personne se connecte et voit les mêmes activités, au bureau ou sur son téléphone.</p>
+        </div>
+      </div>
+      <figure class="quote rv" style="--d: 4">
+        <blockquote><p>« Actuellement, l’application n’est pas hébergée de façon à permettre un accès simultané à plusieurs utilisateurs. »</p></blockquote>
+        <figcaption>Votre liste des besoins</figcaption>
+      </figure>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">01 Contexte</span></div>
+      <div><span class="label">Planche</span><span class="val num">02 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Alan</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="1 min">
+    <p>Vous connaissez le projet, donc très vite : l’application tournait dans un seul navigateur, sur un seul poste.</p>
+    <p>Votre liste de besoins le disait clairement (lire la citation). Tout ce qui suit en découle : une base partagée, un compte par personne, et l’accès depuis le téléphone.</p>
+  </template>
+</section>
+
+<!-- 03 : Registre des besoins -->
+<section class="slide" id="s3" data-speaker="Alan" aria-labelledby="t3">
+  <div class="sheet sheet--register"><div class="plate">
+    <div class="body">
+      <h2 id="t3" class="rv" style="--d: 0">Votre liste, ligne par ligne</h2>
+      <table class="register">
+        <thead class="rv" style="--d: 1"><tr><th scope="col">N°</th><th scope="col">Besoin</th><th scope="col">Ce que nous avons fait</th><th scope="col" class="r">Planche</th></tr></thead>
+        <tbody>
+          <tr class="rv" style="--d: 2"><td class="n">01</td><td class="t">Accès en même temps</td><td>Un compte par personne, accès complet ou lecture seule</td><td class="r"><a href="#s4">04</a></td></tr>
+          <tr class="rv" style="--d: 3"><td class="n">02</td><td class="t">Téléphone</td><td>Écrans adaptés au mobile</td><td class="r"><a href="#s5">05</a></td></tr>
+          <tr class="rv" style="--d: 4"><td class="n">03</td><td class="t">Calendrier par salle</td><td>Filtre d’une ou de plusieurs salles</td><td class="r"><a href="#s6">06</a></td></tr>
+          <tr class="rv" style="--d: 5"><td class="n">04</td><td class="t">Tableau de bord</td><td>Revenus, à facturer, occupation des salles</td><td class="r"><a href="#s7">07</a></td></tr>
+          <tr class="rv" style="--d: 6"><td class="n">05</td><td class="t">Exports</td><td>Six colonnes et deux feuilles de plus</td><td class="r"><a href="#s8">08</a></td></tr>
+          <tr class="rv" style="--d: 7"><td class="n">06</td><td class="t">Pièces jointes partagées</td><td>Fichiers rangés dans Supabase Storage</td><td class="r"><a href="#s9">09</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">02 Fonctionnalités ajoutées</span></div>
+      <div><span class="label">Planche</span><span class="val num">03 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Alan</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="1 min">
+    <p>Voici votre liste, ligne par ligne, avec la planche où nous la montrons.</p>
+    <p>Six besoins : l’accès en même temps, le téléphone, le calendrier par salle, le tableau de bord, les exports et les pièces jointes partagées.</p>
+  </template>
+</section>
+
+<!-- 04 : Accès d’équipe -->
+<section class="slide" id="s4" data-speaker="Alan" aria-labelledby="t4">
+  <div class="sheet"><div class="plate">
+    <div class="body cols" style="--a: 7fr; --b: 13fr">
+      <div class="stack">
+        <h2 id="t4" class="rv" style="--d: 0">Un compte par personne</h2>
+        <ol class="keys rv" style="--d: 2">
+          <li><span class="k">1</span><p>Comptes créés par la coordination : accès complet, ou lecture seule du tableau de bord.</p></li>
+          <li><span class="k">2</span><p>Mot de passe oublié : un lien arrive par courriel.</p></li>
+          <li><span class="k">3</span><p>Rester connecté sur son ordinateur, au choix.</p></li>
+        </ol>
+        <p class="note rv" style="--d: 4">Une fois connectés, tous voient les mêmes activités, et une modification arrive chez les autres sans recharger la page.</p>
+      </div>
+      <figure class="fig rv" style="--d: 1" data-kind="product">
+        <div class="shot">
+          <img src="assets/connexion-ordinateur.png" width="2880" height="1800" alt="Écran de connexion : adresse courriel, mot de passe, lien Mot de passe oublié, case Rester connecté et bouton Se connecter." decoding="async">
+          <span class="hl" style="--x: 53.1%; --y: 64.8%; --w: 24.9%; --h: 5.6%; --d: 0" aria-hidden="true"><span class="hl-n">1</span></span>
+          <span class="hl hl--l" style="--x: 67.6%; --y: 39.29%; --w: 10.5%; --h: 3.67%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
+          <span class="hl hl--r" style="--x: 53.1%; --y: 49.1%; --w: 18.2%; --h: 3.8%; --d: 2" aria-hidden="true"><span class="hl-n">3</span></span>
+        </div>
+        <figcaption>Écran de connexion.</figcaption>
+      </figure>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">02 Fonctionnalités ajoutées</span></div>
+      <div><span class="label">Planche</span><span class="val num">04 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Alan</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="45 s">
+    <p>Chaque personne a son propre compte, créé par la coordination : il n’y a pas d’inscription publique. La coordination inscrit aussi la personne comme membre de l’équipe, avec un accès complet ou une lecture seule limitée au tableau de bord.</p>
+    <p>Le mot de passe oublié se règle par courriel. Une fois connecté, tout le monde voit les mêmes activités, et une modification apparaît chez les autres sans recharger la page.</p>
+  </template>
+</section>
+
+<!-- 05 : Téléphone -->
+<section class="slide" id="s5" data-speaker="Alan" aria-labelledby="t5">
+  <div class="sheet"><div class="plate">
+    <div class="body cols" style="--a: 6fr; --b: 14fr">
+      <div class="stack">
+        <h2 id="t5" class="rv" style="--d: 0">Sur le téléphone aussi</h2>
+        <p class="text rv" style="--d: 1">Les écrans passent sur une colonne. Rien à installer : le navigateur suffit.</p>
+        <p class="note rv" style="--d: 2">Captures à 390 px de large, données de démonstration.</p>
+      </div>
+      <div class="phones">
+        <figure class="fig rv" style="--d: 2" data-kind="product">
+          <div class="frame"><img src="assets/activites-telephone.png" width="780" height="1688" alt="Liste des activités sur téléphone, avec la recherche et les filtres par salle, type de client et état." decoding="async"></div>
+          <div class="dim dx" style="--d: 5"><span>390 px</span></div>
+          <figcaption>Liste des activités</figcaption>
+        </figure>
+        <figure class="fig rv" style="--d: 3" data-kind="product">
+          <div class="frame"><img src="assets/calendrier-telephone.png" width="780" height="1688" alt="Calendrier sur téléphone en vue liste, filtré sur le gymnase : tournoi de volleyball le 8 et le 10 décembre." decoding="async"></div>
+          <div class="dim dx" style="--d: 6"><span>390 px</span></div>
+          <figcaption>Calendrier, vue liste</figcaption>
+        </figure>
+        <figure class="fig rv" style="--d: 4" data-kind="product">
+          <div class="frame"><img src="assets/tableau-de-bord-telephone.png" width="780" height="1688" alt="Tableau de bord sur téléphone : revenus par mois, puis occupation des salles." decoding="async"></div>
+          <div class="dim dx" style="--d: 7"><span>390 px</span></div>
+          <figcaption>Tableau de bord</figcaption>
+        </figure>
+      </div>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">02 Fonctionnalités ajoutées</span></div>
+      <div><span class="label">Planche</span><span class="val num">05 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Alan</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="45 s">
+    <p>Les écrans s’adaptent au téléphone : liste des activités, calendrier en vue liste, tableau de bord. Rien à installer, c’est le même site.</p>
+    <p>Ces captures sont prises à 390 pixels de large, la largeur d’un téléphone courant.</p>
+    <p>Je passe la parole à Henri pour la suite des fonctionnalités.</p>
+  </template>
+</section>
+
+<!-- 06 : Calendrier -->
+<section class="slide" id="s6" data-speaker="Henri" aria-labelledby="t6">
+  <div class="sheet"><div class="plate">
+    <div class="body cols" style="--a: 8fr; --b: 12fr">
+      <div class="stack">
+        <h2 id="t6" class="rv" style="--d: 0">Le calendrier, salle par salle</h2>
+        <ol class="keys rv" style="--d: 2">
+          <li><span class="k">1</span><p>Choisir une ou plusieurs salles.</p></li>
+          <li><span class="k">2</span><p>Seules les activités de ces salles restent affichées.</p></li>
+          <li><span class="k">3</span><p>Jour, semaine, mois ou liste : le choix des salles est gardé.</p></li>
+        </ol>
+      </div>
+      <figure class="fig rv" style="--d: 1" data-kind="product">
+        <div class="shot">
+          <img src="assets/calendrier-salle.png" width="1960" height="1620" alt="Calendrier de décembre 2026 filtré sur le gymnase : un tournoi de volleyball le 8 et le 10." decoding="async">
+          <span class="hl hl--tr" style="--x: 71.5%; --y: 31.6%; --w: 16.9%; --h: 4.9%; --d: 0" aria-hidden="true"><span class="hl-n">1</span></span>
+          <span class="hl hl--tr" style="--x: 29.8%; --y: 66.4%; --w: 13%; --h: 3.4%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
+          <span class="hl hl--tr" style="--x: 57.2%; --y: 66.4%; --w: 13%; --h: 3.4%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
+          <span class="hl hl--l" style="--x: 72.6%; --y: 11.6%; --w: 25.4%; --h: 5.3%; --d: 2" aria-hidden="true"><span class="hl-n">3</span></span>
+        </div>
+        <figcaption>Décembre 2026, filtré sur le gymnase. Données de démonstration.</figcaption>
+      </figure>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">03 Fonctionnalités, suite</span></div>
+      <div><span class="label">Planche</span><span class="val num">06 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Henri</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="45 s">
+    <p>Dans le calendrier, on choisit une ou plusieurs salles. Ici, le gymnase : il ne reste que le tournoi de volleyball, le 8 et le 10 décembre.</p>
+    <p>Le choix est gardé quand on change de vue, et d’une visite à l’autre.</p>
+  </template>
+</section>
+
+<!-- 07 : Tableau de bord -->
+<section class="slide" id="s7" data-speaker="Henri" aria-labelledby="t7">
+  <div class="sheet"><div class="plate">
+    <div class="body cols" style="--a: 9fr; --b: 11fr">
+      <div class="stack">
+        <h2 id="t7" class="rv" style="--d: 0">Le tableau de bord</h2>
+        <ol class="keys rv" style="--d: 2">
+          <li><span class="k">1</span><p>L’essentiel : facturé, confirmé, à facturer, heures de salle et salles prêtées.</p></li>
+          <li><span class="k">2</span><p>À traiter : ce qui demande une action.</p></li>
+          <li><span class="k">3</span><p>Revenus par mois, comparés à l’année précédente.</p></li>
+        </ol>
+        <p class="note rv" style="--d: 4">Plus bas : occupation des salles, de jour et de soir, et répartitions. Un clic sur un mois ou une salle filtre la page.</p>
+      </div>
+      <figure class="fig rv" style="--d: 1" data-kind="product">
+        <div class="shot">
+          <img src="assets/tableau-de-bord.png" width="2296" height="1816" alt="Tableau de bord : cinq chiffres clés, la liste À traiter et le graphique des revenus par mois." decoding="async">
+          <span class="hl hl--r" style="--x: 1.39%; --y: 1.76%; --w: 97.21%; --h: 23.24%; --d: 0" aria-hidden="true"><span class="hl-n">1</span></span>
+          <span class="hl hl--r" style="--x: 3.57%; --y: 34.37%; --w: 92.86%; --h: 9.03%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
+          <span class="hl hl--r" style="--x: 3.57%; --y: 62.43%; --w: 92.86%; --h: 33.05%; --d: 2" aria-hidden="true"><span class="hl-n">3</span></span>
+        </div>
+        <figcaption>Année 2026-2027, données de démonstration.</figcaption>
+      </figure>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">03 Fonctionnalités, suite</span></div>
+      <div><span class="label">Planche</span><span class="val num">07 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Henri</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="1 min 15">
+    <p>En haut, les cinq chiffres qui comptent : ce qui est facturé, confirmé, à facturer, les heures de salle et la valeur des salles prêtées. Juste en dessous, ce qui demande une action.</p>
+    <p>Le graphique compare les revenus de chaque mois à ceux de l’année précédente. Un clic sur un mois filtre toute la page. Plus bas, on voit l’occupation des salles, de jour et de soir (le soir commence à 17 h).</p>
+  </template>
+</section>
+
+<!-- 08 : Exports -->
+<section class="slide" id="s8" data-speaker="Henri" aria-labelledby="t8">
+  <div class="sheet"><div class="plate">
+    <div class="body body--split">
+      <h2 id="t8" class="rv" style="--d: 0">L’export Excel, enrichi</h2>
+      <div class="cols center-self" style="--a: 21fr; --b: 19fr">
+        <figure class="fig rv" style="--d: 1" data-kind="product">
+          <div class="shot">
+            <img src="assets/export-colonnes.png" width="1512" height="630" alt="Choix des colonnes de l’export Excel, dont Catégorie de client, Mois, Heures de début et de fin, Heures réservées, Jour ou soir et Facturation." decoding="async">
+            <span class="hl" style="--x: 0.8%; --y: 76.5%; --w: 20%; --h: 19%; --d: 0" aria-hidden="true"></span>
+            <span class="hl" style="--x: 33.5%; --y: 76.5%; --w: 32.6%; --h: 21.5%; --d: 1" aria-hidden="true"></span>
+            <span class="hl" style="--x: 66.1%; --y: 68.5%; --w: 32.6%; --h: 15.7%; --d: 2" aria-hidden="true"></span>
+          </div>
+          <figcaption>Encadrées : les six nouvelles colonnes.</figcaption>
+        </figure>
+        <div class="month-table grid rv" style="--d: 3">
+          <table class="register">
+            <caption class="label" style="text-align: left; padding-bottom: calc(0.8 * var(--u))">Feuille PAR MOIS du fichier exporté</caption>
+            <thead><tr><th scope="col">Mois</th><th scope="col" class="r">Heures</th><th scope="col" class="r">De soir</th><th scope="col" class="r">Facturées</th><th scope="col" class="r">Revenus ($)</th></tr></thead>
+            <tbody>
+              <tr><td class="num">2026-07</td><td class="r">15</td><td class="r">8</td><td class="r">15</td><td class="r">2 715</td></tr>
+              <tr><td class="num">2026-08</td><td class="r">7</td><td class="r">0</td><td class="r">7</td><td class="r">457</td></tr>
+              <tr><td class="num">2026-09</td><td class="r">10,5</td><td class="r">3,5</td><td class="r">10,5</td><td class="r">633,50</td></tr>
+              <tr><td class="num">2026-10</td><td class="r">17</td><td class="r">17</td><td class="r">8</td><td class="r">1 170,50</td></tr>
+              <tr><td class="num">2026-11</td><td class="r">46</td><td class="r">4</td><td class="r">32</td><td class="r">1 169</td></tr>
+              <tr><td class="num">2026-12</td><td class="r">18,5</td><td class="r">4,5</td><td class="r">0</td><td class="r">1 609</td></tr>
+              <tr class="total"><td>Total</td><td class="r">114</td><td class="r">37</td><td class="r">72,5</td><td class="r">7 754</td></tr>
+            </tbody>
+          </table>
+          <p class="note" style="margin-top: calc(0.9 * var(--u))">Juillet à décembre 2026, données de démonstration. Autres feuilles : ACTIVITÉS, SALLES, PAR CATÉGORIE.</p>
+        </div>
+      </div>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">03 Fonctionnalités, suite</span></div>
+      <div><span class="label">Planche</span><span class="val num">08 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Henri</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="1 min">
+    <p>L’export Excel gagne six colonnes, dont la catégorie de client, le mois, les heures réservées, jour ou soir et l’état de facturation, et deux feuilles de synthèse : PAR MOIS et PAR CATÉGORIE.</p>
+    <p>Le tableau de droite reprend les chiffres de la feuille PAR MOIS pour nos données de démonstration, de juillet à décembre (une partie des colonnes).</p>
+    <p>Transition : après les fonctionnalités, voyons où dorment vos données.</p>
+  </template>
+</section>
+
+<!-- 09 : Où dorment les données (signature) -->
+<section class="slide" id="s9" data-speaker="Henri" aria-labelledby="t9">
+  <div class="sheet"><div class="plate">
+    <div class="body cols" style="--a: 8fr; --b: 11fr">
+      <div class="stack">
+        <h2 id="t9" class="rv" style="--d: 0">Où dorment vos données</h2>
+        <ul class="places">
+          <li class="rv" style="--d: 2"><h3>Jonquière : vos postes</h3><p>Une copie de travail, effacée à la déconnexion.</p></li>
+          <li class="rv" style="--d: 3"><h3>Toronto : Cloud Firestore</h3><p>Activités, paramètres, historique, préférences.</p><span class="code">northamerica-northeast2</span></li>
+          <li class="rv" style="--d: 4"><h3>Montréal : Supabase Storage</h3><p>Pièces jointes : soumissions, contrats, formulaires.</p><span class="code">ca-central-1, région recommandée</span></li>
+        </ul>
+        <p class="note rv" style="--d: 5">Comptes de l’équipe : Firebase Authentication, service mondial de Google.</p>
+      </div>
+      <figure class="fig plan-fig grid rv" style="--d: 1">
+        <svg class="plan" viewBox="0 0 1000 740" role="img" aria-labelledby="plan-t plan-d">
+          <title id="plan-t">Plan de Jonquière, Toronto et Montréal</title>
+          <desc id="plan-d">Les postes de Jonquière envoient les activités à Cloud Firestore, région de Toronto, à environ 820 km à vol d’oiseau, et les pièces jointes à Supabase Storage, région de Montréal recommandée, à environ 370 km.</desc>
+          <g transform="translate(64 44)">
+            <g class="pop" style="--d: 0">
+              <line class="ln" x1="0" y1="78" x2="0" y2="14"/>
+              <path class="arrow" d="M0 0 L-8 18 L8 18 Z"/>
+              <text class="dimtx" x="16" y="16">N</text>
+            </g>
+          </g>
+          <!-- Flux : des postes vers chaque région -->
+          <g transform="translate(766.70 92.43) rotate(139.87)">
+            <line class="flow dx" x1="0" y1="0" x2="872.20" y2="0" style="--d: 4"/>
+            <rect class="packet" x="-6" y="-6" width="12" height="12" style="--L: 872.2px; --t: 4.4s; --w: 0s"/>
+            <rect class="packet" x="-6" y="-6" width="12" height="12" style="--L: 872.2px; --t: 4.4s; --w: -1.47s"/>
+            <rect class="packet" x="-6" y="-6" width="12" height="12" style="--L: 872.2px; --t: 4.4s; --w: -2.93s"/>
+          </g>
+          <g transform="translate(766.70 92.43) rotate(118.92)">
+            <line class="flow dx" x1="0" y1="0" x2="392.95" y2="0" style="--d: 5"/>
+            <rect class="packet" x="-6" y="-6" width="12" height="12" style="--L: 393px; --t: 2s; --w: -0.3s"/>
+            <rect class="packet" x="-6" y="-6" width="12" height="12" style="--L: 393px; --t: 2s; --w: -1.3s"/>
+          </g>
+          <!-- Cote Toronto, Jonquière -->
+          <g transform="translate(99.78 654.52) rotate(-40.13)">
+            <line class="ext" x1="0" y1="-14" x2="0" y2="-62"/>
+            <line class="ext" x1="872.20" y1="-14" x2="872.20" y2="-62"/>
+            <g class="dx" style="--d: 7">
+              <line class="dimln" x1="0" y1="-50" x2="872.20" y2="-50"/>
+              <line class="tick" x1="-8" y1="-42" x2="8" y2="-58"/>
+              <line class="tick" x1="864.20" y1="-42" x2="880.20" y2="-58"/>
+            </g>
+            <text class="dimtx rv" x="436.10" y="-62" text-anchor="middle" style="--d: 9">≈ 820 km</text>
+          </g>
+          <!-- Cote Montréal, Jonquière -->
+          <g transform="translate(576.67 436.38) rotate(-61.08)">
+            <line class="ext" x1="0" y1="14" x2="0" y2="62"/>
+            <line class="ext" x1="392.95" y1="14" x2="392.95" y2="62"/>
+            <g class="dx" style="--d: 8">
+              <line class="dimln" x1="0" y1="50" x2="392.95" y2="50"/>
+              <line class="tick" x1="-8" y1="58" x2="8" y2="42"/>
+              <line class="tick" x1="384.95" y1="58" x2="400.95" y2="42"/>
+            </g>
+            <text class="dimtx rv" x="196.48" y="86" text-anchor="middle" style="--d: 10">≈ 370 km</text>
+          </g>
+          <!-- Lieux -->
+          <g transform="translate(766.70 92.43)"><g class="pop" style="--d: 1"><rect class="mk" x="-10" y="-10" width="20" height="20"/><rect class="mkf" x="-4" y="-4" width="8" height="8"/></g></g>
+          <g transform="translate(99.78 654.52)"><g class="pop" style="--d: 2"><rect class="mk" x="-10" y="-10" width="20" height="20"/><rect class="mkf" x="-4" y="-4" width="8" height="8"/></g></g>
+          <g transform="translate(576.67 436.38)"><g class="pop" style="--d: 3"><rect class="mk" x="-10" y="-10" width="20" height="20"/><rect class="mkf" x="-4" y="-4" width="8" height="8"/></g></g>
+          <g class="rv" style="--d: 2"><text class="city" x="792" y="46">Jonquière</text><text class="svc" x="792" y="74">Vos postes</text></g>
+          <g class="rv" style="--d: 3"><text class="city" x="126" y="672">Toronto</text><text class="svc" x="126" y="700">Cloud Firestore</text></g>
+          <g class="rv" style="--d: 4"><text class="city" x="552" y="430" text-anchor="end">Montréal</text><text class="svc" x="552" y="458" text-anchor="end">Supabase Storage</text></g>
+          <!-- Échelle -->
+          <g transform="translate(752 706)">
+            <g class="dx" style="--d: 9">
+              <line class="dimln" x1="0" y1="0" x2="212.5" y2="0"/>
+              <line class="tick" x1="-8" y1="8" x2="8" y2="-8"/>
+              <line class="tick" x1="204.5" y1="8" x2="220.5" y2="-8"/>
+            </g>
+            <text class="dimtx rv" x="106.25" y="-14" text-anchor="middle" style="--d: 11">200 km</text>
+          </g>
+        </svg>
+        <figcaption>Positions à l’échelle. Distances à vol d’oiseau entre les centres-villes.</figcaption>
+      </figure>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">04 Où dorment les données</span></div>
+      <div><span class="label">Planche</span><span class="val num">09 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Henri</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="1 min 30">
+    <p>Votre question principale : où sont les données ? Trois endroits, en partant de chez vous.</p>
+    <p>À Jonquière, sur vos postes, il ne reste qu’une copie de travail, effacée à la déconnexion.</p>
+    <p>Les activités, les paramètres et l’historique sont dans Cloud Firestore, chez Google, région de Toronto. Les pièces jointes vont dans Supabase Storage ; nous recommandons la région de Montréal, à confirmer à la création du projet. Les comptes de l’équipe sont gérés par Firebase Authentication, un service mondial de Google.</p>
+  </template>
+</section>
+
+<!-- 10 : Dans la base -->
+<section class="slide" id="s10" data-speaker="Henri" aria-labelledby="t10">
+  <div class="sheet"><div class="plate">
+    <div class="body body--split">
+      <h2 id="t10" class="rv" style="--d: 0">Ce que contient la base</h2>
+      <div class="stack center-self" style="gap: calc(2.4 * var(--u))">
+      <div class="explorer rv" style="--d: 2">
+        <div>
+          <h3>Collection</h3>
+          <ul>
+            <li><code>config</code><span class="label">Salles, tarifs, comptes</span></li>
+            <li class="on"><code>activities</code><span class="label">Une par activité</span></li>
+            <li><code>activityVersions</code><span class="label">Historique</span></li>
+            <li><code>reconDecisions</code><span class="label">Rapprochement GL</span></li>
+            <li><code>members</code><span class="label">Accès de chacun</span></li>
+            <li><code>users</code><span class="label">Préférences</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Document</h3>
+          <ul>
+            <li><code>demo-act-043</code></li>
+            <li><code>demo-act-044</code></li>
+            <li class="on"><code>demo-act-045</code></li>
+            <li><code>demo-act-046</code></li>
+            <li><span class="label">et 81 autres</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Champs</h3>
+          <dl class="fields">
+            <dt>name</dt><dd>Spectacle de danse, Studio Pas de deux</dd>
+            <dt>date_start</dt><dd>2026-07-18, de 18:00 à 22:00</dd>
+            <dt>reservations</dt><dd>Salle François-Brassard (326.1)</dd>
+            <dt>distributions</dt><dd>4-110-SC-410 : 1 275 $</dd>
+            <dt>state</dt><dd>facturee</dd>
+            <dt>_meta</dt><dd>qui a modifié, et quand</dd>
+          </dl>
+        </div>
+      </div>
+      <div class="actions rv" style="--d: 4; align-items: center; justify-content: space-between">
+        <p class="note">Même découpage que la console Firebase. Valeurs de démonstration.</p>
+        <a class="btn" href="https://console.firebase.google.com/project/projet-final-cloud/firestore/databases/-default-/data" target="_blank" rel="noopener">Ouvrir la console Firebase</a>
+      </div>
+      </div>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">04 Où dorment les données</span></div>
+      <div><span class="label">Planche</span><span class="val num">10 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Henri</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="1 min 30, console en direct">
+    <p>Ouvrir la console Firebase avec le bouton (compte de l’équipe déjà connecté dans le navigateur).</p>
+    <p>Montrer la collection activities : un document par activité, puis ses champs. Le champ _meta garde qui a modifié l’activité et quand. Montrer aussi config, qui contient les salles, les tarifs et les comptes, et members, qui donne l’accès de chaque personne.</p>
+    <p>Si la console n’est pas accessible, cette planche montre le même découpage.</p>
+  </template>
+</section>
+
+<!-- 11 : Sécurité et Loi 25 -->
+<section class="slide" id="s11" data-speaker="Henri" aria-labelledby="t11">
+  <div class="sheet"><div class="plate">
+    <div class="body body--split">
+      <h2 id="t11" class="rv" style="--d: 0">Qui peut lire quoi</h2>
+      <div class="cols center-self" style="--a: 13fr; --b: 7fr">
+        <ol class="layers">
+          <li class="rv" style="--d: 1"><span class="n">01</span><span class="t">Connexion</span><span>Comptes créés par la coordination.</span></li>
+          <li class="rv" style="--d: 2"><span class="n">02</span><span class="t">Base Firestore</span><span>Réservée aux membres : accès complet ou lecture seule.</span></li>
+          <li class="rv" style="--d: 3"><span class="n">03</span><span class="t">Pièces jointes</span><span>Espace privé, réservé aux accès complets.</span></li>
+          <li class="rv" style="--d: 4"><span class="n">04</span><span class="t">Sur le poste</span><span>Copie de travail effacée à la déconnexion.</span></li>
+        </ol>
+        <div class="law rv" style="--d: 5">
+          <h3>Loi 25</h3>
+          <p>Données au Canada, mais hors Québec : une évaluation des facteurs relatifs à la vie privée (EFVP) est requise avant la mise en service.</p>
+        </div>
+      </div>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">04 Où dorment les données</span></div>
+      <div><span class="label">Planche</span><span class="val num">11 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Henri</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="1 min">
+    <p>Se connecter ne suffit pas : il faut aussi être inscrit comme membre, sinon les règles de la base refusent tout. Un membre a un accès complet ou une lecture seule. Les pièces jointes sont dans un espace privé, sans lien public, réservé aux accès complets : Supabase vérifie la connexion Firebase de la personne.</p>
+    <p>Loi 25 : les données sont au Canada, mais hors Québec. Le Cégep doit donc faire une évaluation des facteurs relatifs à la vie privée avant la mise en service, avec sa personne responsable de la protection des renseignements personnels.</p>
+    <p>Je laisse Jephté vous montrer l’application.</p>
+  </template>
+</section>
+
+<!-- 12 : Démonstration -->
+<section class="slide" id="s12" data-speaker="Jephté" aria-labelledby="t12">
+  <div class="sheet"><div class="plate">
+    <div class="body body--split">
+      <div class="cols" style="--a: 9fr; --b: 11fr; align-items: center">
+        <div class="stack">
+          <h2 id="t12" class="rv" style="--d: 0">Démonstration en direct</h2>
+          <p class="text rv" style="--d: 1">Scannez le premier code pour suivre sur votre téléphone.</p>
+        </div>
+        <div class="qrs">
+          <figure class="qr rv" style="--d: 2">
+            <svg viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="Code QR vers l’application"><rect class="qr-bg" width="37" height="37"/><path class="qr-dots" d="M4 4h7v1h-7zM14 4h2v1h-2zM17 4h1v1h-1zM20 4h4v1h-4zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM17 5h3v1h-3zM21 5h2v1h-2zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h2v1h-2zM16 6h2v1h-2zM20 6h4v1h-4zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h1v1h-1zM16 7h4v1h-4zM22 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h6v1h-6zM20 8h3v1h-3zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM16 9h3v1h-3zM21 9h3v1h-3zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM15 11h2v1h-2zM18 11h1v1h-1zM21 11h2v1h-2zM24 11h1v1h-1zM4 12h1v1h-1zM7 12h1v1h-1zM9 12h2v1h-2zM12 12h3v1h-3zM16 12h1v1h-1zM19 12h2v1h-2zM23 12h1v1h-1zM25 12h1v1h-1zM27 12h1v1h-1zM4 13h3v1h-3zM8 13h1v1h-1zM12 13h4v1h-4zM18 13h2v1h-2zM21 13h2v1h-2zM25 13h2v1h-2zM29 13h1v1h-1zM32 13h1v1h-1zM6 14h3v1h-3zM10 14h2v1h-2zM13 14h2v1h-2zM23 14h3v1h-3zM29 14h3v1h-3zM6 15h1v1h-1zM8 15h2v1h-2zM12 15h1v1h-1zM16 15h1v1h-1zM18 15h2v1h-2zM22 15h2v1h-2zM28 15h1v1h-1zM30 15h2v1h-2zM4 16h1v1h-1zM7 16h1v1h-1zM9 16h2v1h-2zM13 16h4v1h-4zM21 16h1v1h-1zM23 16h4v1h-4zM29 16h1v1h-1zM31 16h2v1h-2zM4 17h1v1h-1zM6 17h1v1h-1zM12 17h1v1h-1zM15 17h1v1h-1zM21 17h1v1h-1zM23 17h2v1h-2zM8 18h1v1h-1zM10 18h1v1h-1zM13 18h3v1h-3zM20 18h2v1h-2zM24 18h3v1h-3zM29 18h4v1h-4zM5 19h2v1h-2zM8 19h1v1h-1zM11 19h1v1h-1zM13 19h1v1h-1zM16 19h4v1h-4zM21 19h1v1h-1zM23 19h1v1h-1zM25 19h1v1h-1zM28 19h2v1h-2zM31 19h1v1h-1zM7 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM14 20h1v1h-1zM17 20h2v1h-2zM20 20h5v1h-5zM31 20h1v1h-1zM5 21h1v1h-1zM7 21h1v1h-1zM9 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM20 21h2v1h-2zM25 21h3v1h-3zM29 21h1v1h-1zM32 21h1v1h-1zM4 22h1v1h-1zM6 22h1v1h-1zM9 22h2v1h-2zM14 22h2v1h-2zM17 22h1v1h-1zM21 22h1v1h-1zM24 22h2v1h-2zM31 22h2v1h-2zM7 23h3v1h-3zM13 23h1v1h-1zM15 23h3v1h-3zM19 23h3v1h-3zM23 23h2v1h-2zM26 23h2v1h-2zM31 23h2v1h-2zM4 24h1v1h-1zM6 24h6v1h-6zM15 24h2v1h-2zM18 24h1v1h-1zM20 24h1v1h-1zM23 24h6v1h-6zM30 24h1v1h-1zM12 25h1v1h-1zM16 25h2v1h-2zM20 25h5v1h-5zM28 25h1v1h-1zM30 25h3v1h-3zM4 26h7v1h-7zM14 26h1v1h-1zM17 26h2v1h-2zM21 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM31 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h3v1h-3zM17 27h1v1h-1zM20 27h1v1h-1zM22 27h1v1h-1zM24 27h1v1h-1zM28 27h5v1h-5zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM14 28h1v1h-1zM18 28h4v1h-4zM24 28h5v1h-5zM32 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h1v1h-1zM14 29h2v1h-2zM18 29h1v1h-1zM20 29h2v1h-2zM23 29h1v1h-1zM26 29h1v1h-1zM28 29h4v1h-4zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h1v1h-1zM16 30h1v1h-1zM20 30h2v1h-2zM24 30h1v1h-1zM28 30h3v1h-3zM32 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM14 31h3v1h-3zM21 31h4v1h-4zM27 31h1v1h-1zM31 31h1v1h-1zM4 32h7v1h-7zM12 32h4v1h-4zM21 32h1v1h-1zM24 32h1v1h-1zM26 32h1v1h-1zM28 32h1v1h-1zM31 32h1v1h-1z"/></svg>
+            <figcaption><strong>Application</strong><a href="https://projet-final-cloud.web.app" target="_blank" rel="noopener">projet-final-cloud.web.app</a></figcaption>
+          </figure>
+          <figure class="qr rv" style="--d: 3">
+            <svg viewBox="0 0 45 45" shape-rendering="crispEdges" role="img" aria-label="Code QR vers le code source"><rect class="qr-bg" width="45" height="45"/><path class="qr-dots" d="M4 4h7v1h-7zM12 4h3v1h-3zM17 4h1v1h-1zM19 4h1v1h-1zM21 4h3v1h-3zM25 4h2v1h-2zM28 4h2v1h-2zM32 4h1v1h-1zM34 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM14 5h1v1h-1zM17 5h2v1h-2zM24 5h3v1h-3zM28 5h1v1h-1zM30 5h1v1h-1zM32 5h1v1h-1zM34 5h1v1h-1zM40 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h6v1h-6zM20 6h1v1h-1zM23 6h6v1h-6zM30 6h1v1h-1zM32 6h1v1h-1zM34 6h1v1h-1zM36 6h3v1h-3zM40 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM18 7h4v1h-4zM23 7h4v1h-4zM29 7h2v1h-2zM32 7h1v1h-1zM34 7h1v1h-1zM36 7h3v1h-3zM40 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM15 8h1v1h-1zM17 8h1v1h-1zM20 8h1v1h-1zM23 8h5v1h-5zM29 8h4v1h-4zM34 8h1v1h-1zM36 8h3v1h-3zM40 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h3v1h-3zM19 9h2v1h-2zM22 9h4v1h-4zM30 9h1v1h-1zM34 9h1v1h-1zM40 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h1v1h-1zM32 10h1v1h-1zM34 10h7v1h-7zM12 11h4v1h-4zM17 11h2v1h-2zM20 11h3v1h-3zM24 11h5v1h-5zM4 12h1v1h-1zM8 12h1v1h-1zM10 12h3v1h-3zM15 12h1v1h-1zM17 12h3v1h-3zM22 12h1v1h-1zM29 12h3v1h-3zM33 12h5v1h-5zM40 12h1v1h-1zM6 13h4v1h-4zM11 13h4v1h-4zM18 13h1v1h-1zM20 13h2v1h-2zM23 13h2v1h-2zM26 13h1v1h-1zM33 13h2v1h-2zM36 13h1v1h-1zM38 13h2v1h-2zM6 14h1v1h-1zM8 14h1v1h-1zM10 14h1v1h-1zM12 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM20 14h1v1h-1zM24 14h7v1h-7zM35 14h1v1h-1zM4 15h1v1h-1zM9 15h1v1h-1zM17 15h1v1h-1zM22 15h1v1h-1zM25 15h3v1h-3zM30 15h1v1h-1zM32 15h1v1h-1zM34 15h3v1h-3zM39 15h1v1h-1zM4 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM12 16h5v1h-5zM19 16h2v1h-2zM23 16h1v1h-1zM27 16h2v1h-2zM31 16h1v1h-1zM33 16h3v1h-3zM37 16h1v1h-1zM39 16h2v1h-2zM4 17h1v1h-1zM6 17h2v1h-2zM9 17h1v1h-1zM11 17h1v1h-1zM15 17h2v1h-2zM20 17h2v1h-2zM23 17h1v1h-1zM25 17h3v1h-3zM30 17h2v1h-2zM36 17h2v1h-2zM39 17h2v1h-2zM6 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM16 18h2v1h-2zM19 18h1v1h-1zM22 18h4v1h-4zM27 18h1v1h-1zM31 18h8v1h-8zM5 19h1v1h-1zM7 19h3v1h-3zM12 19h1v1h-1zM14 19h2v1h-2zM19 19h2v1h-2zM23 19h1v1h-1zM25 19h1v1h-1zM27 19h1v1h-1zM30 19h1v1h-1zM32 19h1v1h-1zM35 19h2v1h-2zM38 19h3v1h-3zM4 20h3v1h-3zM8 20h1v1h-1zM10 20h1v1h-1zM12 20h3v1h-3zM17 20h4v1h-4zM24 20h1v1h-1zM27 20h1v1h-1zM29 20h1v1h-1zM32 20h1v1h-1zM34 20h1v1h-1zM36 20h3v1h-3zM7 21h3v1h-3zM17 21h2v1h-2zM21 21h3v1h-3zM25 21h2v1h-2zM28 21h1v1h-1zM32 21h3v1h-3zM38 21h2v1h-2zM5 22h3v1h-3zM9 22h5v1h-5zM17 22h1v1h-1zM19 22h1v1h-1zM23 22h1v1h-1zM25 22h1v1h-1zM30 22h7v1h-7zM5 23h2v1h-2zM8 23h2v1h-2zM11 23h2v1h-2zM16 23h5v1h-5zM23 23h2v1h-2zM26 23h1v1h-1zM30 23h3v1h-3zM36 23h2v1h-2zM39 23h1v1h-1zM4 24h11v1h-11zM16 24h1v1h-1zM20 24h1v1h-1zM22 24h1v1h-1zM24 24h3v1h-3zM28 24h1v1h-1zM30 24h2v1h-2zM33 24h3v1h-3zM5 25h1v1h-1zM9 25h1v1h-1zM11 25h2v1h-2zM15 25h1v1h-1zM17 25h2v1h-2zM20 25h1v1h-1zM23 25h1v1h-1zM25 25h1v1h-1zM30 25h4v1h-4zM35 25h2v1h-2zM39 25h2v1h-2zM4 26h1v1h-1zM6 26h5v1h-5zM16 26h1v1h-1zM20 26h2v1h-2zM23 26h7v1h-7zM31 26h1v1h-1zM35 26h4v1h-4zM40 26h1v1h-1zM6 27h1v1h-1zM12 27h1v1h-1zM14 27h1v1h-1zM18 27h2v1h-2zM21 27h2v1h-2zM25 27h1v1h-1zM27 27h5v1h-5zM34 27h3v1h-3zM38 27h2v1h-2zM4 28h1v1h-1zM7 28h6v1h-6zM15 28h2v1h-2zM19 28h1v1h-1zM22 28h1v1h-1zM26 28h1v1h-1zM29 28h2v1h-2zM32 28h2v1h-2zM36 28h4v1h-4zM4 29h2v1h-2zM7 29h2v1h-2zM11 29h1v1h-1zM16 29h1v1h-1zM20 29h2v1h-2zM23 29h3v1h-3zM33 29h4v1h-4zM38 29h1v1h-1zM6 30h1v1h-1zM8 30h3v1h-3zM20 30h2v1h-2zM24 30h8v1h-8zM35 30h2v1h-2zM7 31h1v1h-1zM9 31h1v1h-1zM12 31h4v1h-4zM18 31h1v1h-1zM21 31h2v1h-2zM25 31h1v1h-1zM30 31h1v1h-1zM32 31h2v1h-2zM36 31h1v1h-1zM38 31h1v1h-1zM4 32h3v1h-3zM10 32h1v1h-1zM12 32h2v1h-2zM18 32h3v1h-3zM23 32h7v1h-7zM31 32h7v1h-7zM12 33h2v1h-2zM16 33h1v1h-1zM20 33h2v1h-2zM23 33h2v1h-2zM27 33h1v1h-1zM31 33h2v1h-2zM36 33h1v1h-1zM39 33h2v1h-2zM4 34h7v1h-7zM12 34h8v1h-8zM22 34h1v1h-1zM24 34h4v1h-4zM30 34h1v1h-1zM32 34h1v1h-1zM34 34h1v1h-1zM36 34h1v1h-1zM40 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM18 35h1v1h-1zM20 35h1v1h-1zM25 35h2v1h-2zM29 35h1v1h-1zM32 35h1v1h-1zM36 35h4v1h-4zM4 36h1v1h-1zM6 36h3v1h-3zM10 36h1v1h-1zM12 36h2v1h-2zM16 36h1v1h-1zM19 36h2v1h-2zM23 36h2v1h-2zM28 36h3v1h-3zM32 36h8v1h-8zM4 37h1v1h-1zM6 37h3v1h-3zM10 37h1v1h-1zM14 37h1v1h-1zM17 37h1v1h-1zM21 37h3v1h-3zM29 37h1v1h-1zM33 37h3v1h-3zM38 37h3v1h-3zM4 38h1v1h-1zM6 38h3v1h-3zM10 38h1v1h-1zM13 38h3v1h-3zM19 38h1v1h-1zM21 38h3v1h-3zM25 38h3v1h-3zM30 38h2v1h-2zM33 38h2v1h-2zM37 38h3v1h-3zM4 39h1v1h-1zM10 39h1v1h-1zM13 39h2v1h-2zM17 39h8v1h-8zM32 39h2v1h-2zM36 39h1v1h-1zM39 39h1v1h-1zM4 40h7v1h-7zM12 40h4v1h-4zM17 40h2v1h-2zM22 40h1v1h-1zM24 40h4v1h-4zM31 40h1v1h-1zM34 40h2v1h-2zM37 40h1v1h-1zM39 40h2v1h-2z"/></svg>
+            <figcaption><strong>Code source</strong><a href="https://github.com/TreHen2333918/projet-session-cloud_Alan-Henri-Jephte" target="_blank" rel="noopener">github.com/<wbr>TreHen2333918/<wbr>projet-session-cloud_Alan-Henri-Jephte</a></figcaption>
+          </figure>
+        </div>
+      </div>
+      <ol class="route end-self">
+        <li class="rv" style="--d: 4"><span class="num">1</span>Connexion sur le téléphone</li>
+        <li class="rv" style="--d: 5"><span class="num">2</span>Créer à l’ordinateur, voir sur le téléphone</li>
+        <li class="rv" style="--d: 6"><span class="num">3</span>Filtrer le calendrier par salle</li>
+        <li class="rv" style="--d: 7"><span class="num">4</span>Tableau de bord : à facturer, salles</li>
+        <li class="rv" style="--d: 8"><span class="num">5</span>Exporter vers Excel</li>
+        <li class="rv" style="--d: 9"><span class="num">6</span>Joindre un contrat, l’ouvrir ailleurs</li>
+      </ol>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">05 Démonstrations</span></div>
+      <div><span class="label">Planche</span><span class="val num">12 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Jephté</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="3 min, en direct">
+    <p>Avant de commencer : ordinateur et téléphone déjà connectés, l’un projeté.</p>
+    <p>1. Connexion sur le téléphone. 2. Créer une activité à l’ordinateur et la voir arriver sur le téléphone. 3. Filtrer le calendrier sur une salle. 4. Tableau de bord : montant à facturer, clic sur un mois, occupation des salles. 5. Exporter vers Excel et ouvrir les feuilles PAR MOIS et PAR CATÉGORIE. 6. Joindre un contrat, puis l’ouvrir sur l’autre appareil.</p>
+  </template>
+</section>
+
+<!-- 13 : Merci -->
+<section class="slide" id="s13" data-speaker="Jephté" aria-labelledby="t13">
+  <div class="sheet"><div class="plate">
+    <div class="body cols cols--center" style="--a: 12fr; --b: 8fr">
+      <div class="stack">
+        <h2 id="t13" class="rv" style="--d: 0; font-size: calc(4.6 * var(--u))">Merci. Des questions ?</h2>
+        <ul class="team rv" style="--d: 2">
+          <li><strong>Alan</strong><span class="label">Contexte, comptes, téléphone</span></li>
+          <li><strong>Henri</strong><span class="label">Calendrier, tableau de bord, exports, données</span></li>
+          <li><strong>Jephté</strong><span class="label">Démonstrations</span></li>
+        </ul>
+      </div>
+      <div class="stack rv" style="--d: 3">
+        <div class="links">
+          <span class="label">Application</span>
+          <a href="https://projet-final-cloud.web.app" target="_blank" rel="noopener">projet-final-cloud.web.app</a>
+          <span class="label">Code source</span>
+          <a href="https://github.com/TreHen2333918/projet-session-cloud_Alan-Henri-Jephte" target="_blank" rel="noopener">github.com/<wbr>TreHen2333918/<wbr>projet-session-cloud_Alan-Henri-Jephte</a>
+        </div>
+        <div class="actions"><a class="btn" href="#s1">Revenir à l’index</a></div>
+      </div>
+    </div>
+    <footer class="cartouche">
+      <div><span class="label">Partie</span><span class="val">05 Démonstrations</span></div>
+      <div><span class="label">Planche</span><span class="val num">13 / 13</span></div>
+      <div><span class="label">Présente</span><span class="val">Jephté</span></div>
+    </footer>
+  </div></div>
+  <template class="notes" data-time="30 s">
+    <p>Merci de votre écoute. Nous prenons vos questions.</p>
+    <p>Les liens restent affichés : l’application et le code source.</p>
+  </template>
+</section>
+
+</main>
+
+<nav class="controls" aria-label="Navigation du diaporama">
+  <button class="ctl" type="button" data-go="prev">Précédente</button>
+  <span class="counter" data-counter aria-live="polite">01 / 13</span>
+  <button class="ctl" type="button" data-go="next">Suivante</button>
+  <button class="ctl" type="button" data-action="notes" aria-pressed="false" aria-controls="notes-panel">Notes</button>
+  <button class="ctl" type="button" data-action="fullscreen">Plein écran</button>
+</nav>
+<aside class="notes-panel" id="notes-panel" aria-label="Notes de présentation" hidden></aside>
+<p class="hint" data-hint role="status"></p>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const total = slides.length;
+  const wide = window.matchMedia("(min-width: 60.001rem) and (min-aspect-ratio: 5/4)");
+  const counter = document.querySelector("[data-counter]");
+  const progress = document.querySelector(".progress");
+  const panel = document.getElementById("notes-panel");
+  const prevBtn = document.querySelector('.controls [data-go="prev"]');
+  const nextBtn = document.querySelector('.controls [data-go="next"]');
+  const notesBtn = document.querySelector('[data-action="notes"]');
+  const fsButtons = document.querySelectorAll('[data-action="fullscreen"]');
+  const hint = document.querySelector("[data-hint]");
+  const pad = (n) => String(n).padStart(2, "0");
+  let index = 0;
+  let deck = false;
+  let idle = 0;
+  let hintTimer = 0;
+
+  const fromHash = () => {
+    const m = /^#s(\d+)$/.exec(location.hash);
+    return m ? Math.min(total, Math.max(1, Number(m[1]))) - 1 : 0;
+  };
+
+  function renderNotes() {
+    const slide = slides[index];
+    const tpl = slide.querySelector("template.notes");
+    const head = document.createElement("p");
+    head.className = "notes-head";
+    head.textContent = "Planche " + pad(index + 1) + ", " + slide.dataset.speaker + (tpl && tpl.dataset.time ? ", " + tpl.dataset.time : "");
+    panel.replaceChildren(head);
+    if (tpl) panel.append(tpl.content.cloneNode(true));
+  }
+
+  function show(n, scroll) {
+    index = Math.max(0, Math.min(total - 1, n));
+    slides.forEach((slide, k) => {
+      const on = k === index;
+      slide.classList.toggle("is-active", on);
+      slide.inert = deck && !on;
+      if (deck && !on) slide.setAttribute("aria-hidden", "true");
+      else slide.removeAttribute("aria-hidden");
+    });
+    counter.textContent = pad(index + 1) + " / " + pad(total);
+    progress.style.setProperty("--p", String((index + 1) / total));
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === total - 1;
+    if (location.hash !== "#s" + (index + 1)) history.replaceState(null, "", "#s" + (index + 1));
+    if (!panel.hidden) renderNotes();
+    if (!deck && scroll) slides[index].scrollIntoView({ block: "start" });
+  }
+
+  const go = (step) => show(index + step, true);
+
+  function setMode() {
+    deck = wide.matches;
+    root.classList.toggle("deck", deck);
+    show(index, false);
+  }
+
+  function toggleNotes(force) {
+    const open = typeof force === "boolean" ? force : panel.hidden;
+    panel.hidden = !open;
+    notesBtn.setAttribute("aria-pressed", String(open));
+    if (open) renderNotes();
+  }
+
+  // Plein écran du navigateur (touche F11 ou menu) : la page ne peut pas en sortir, seule F11 le peut.
+  const browserFullscreen = () => !document.fullscreenElement &&
+    (window.matchMedia("(display-mode: fullscreen)").matches || (innerWidth >= screen.width - 1 && innerHeight >= screen.height - 1));
+  const F11_HINT = "Le navigateur est en plein écran : appuyez sur F11 pour en sortir.";
+
+  function showHint(text) {
+    hint.textContent = text;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { hint.textContent = ""; }, 5000);
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+    if (browserFullscreen()) { showHint(F11_HINT); return; }
+    if (document.fullscreenEnabled) root.requestFullscreen().catch(() => {});
+  }
+
+  function syncFullscreen() {
+    const on = Boolean(document.fullscreenElement) || browserFullscreen();
+    fsButtons.forEach((b) => { b.textContent = on ? "Quitter le plein écran" : "Plein écran"; });
+    if (!on && hint.textContent === F11_HINT) hint.textContent = "";
+  }
+
+  if (!document.fullscreenEnabled) fsButtons.forEach((b) => b.remove());
+
+  document.addEventListener("click", (e) => {
+    const nav = e.target.closest("[data-go]");
+    if (nav) {
+      go(nav.dataset.go === "prev" ? -1 : 1);
+      return;
+    }
+    const action = e.target.closest("[data-action]");
+    if (!action) return;
+    if (action.dataset.action === "notes") toggleNotes();
+    if (action.dataset.action === "fullscreen") toggleFullscreen();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const onControl = e.target.closest && e.target.closest("a, button, input, select, textarea");
+    const deckOnly = ["ArrowDown", "ArrowUp", "PageDown", "PageUp", " ", "Home", "End"];
+    if (!deck && deckOnly.includes(e.key)) return;
+    switch (e.key) {
+      case "ArrowRight": case "ArrowDown": case "PageDown": go(1); break;
+      case "ArrowLeft": case "ArrowUp": case "PageUp": go(-1); break;
+      case " ": if (onControl) return; go(e.shiftKey ? -1 : 1); break;
+      case "Home": show(0, true); break;
+      case "End": show(total - 1, true); break;
+      case "n": case "N": toggleNotes(); break;
+      case "f": case "F": toggleFullscreen(); break;
+      case "F11":
+        // F11 ouvre le plein écran de la page, dont Échap sait sortir.
+        if (document.fullscreenElement || browserFullscreen() || !document.fullscreenEnabled) return;
+        root.requestFullscreen().catch(() => {});
+        break;
+      case "Escape":
+        if (!panel.hidden) { toggleNotes(false); break; }
+        if (browserFullscreen()) { showHint(F11_HINT); break; }
+        return;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
+  let startX = null;
+  document.addEventListener("pointerdown", (e) => { if (deck && e.pointerType !== "mouse") startX = e.clientX; }, { passive: true });
+  document.addEventListener("pointerup", (e) => {
+    if (startX === null) return;
+    const dx = e.clientX - startX;
+    startX = null;
+    if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  function wake() {
+    root.classList.remove("idle");
+    clearTimeout(idle);
+    idle = setTimeout(() => root.classList.add("idle"), 2600);
+  }
+  document.addEventListener("pointermove", wake, { passive: true });
+  document.addEventListener("keydown", wake);
+
+  window.addEventListener("hashchange", () => show(fromHash(), true));
+  document.addEventListener("fullscreenchange", syncFullscreen);
+  window.addEventListener("resize", syncFullscreen);
+  wide.addEventListener("change", setMode);
+
+  index = fromHash();
+  setMode();
+  wake();
+  syncFullscreen();
+})();
+</script>
+</body>
+</html>
