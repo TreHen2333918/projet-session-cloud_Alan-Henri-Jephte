@@ -26,11 +26,11 @@ function baseState(overrides: any = {}) {
     settings: {
       theme: "dark",
       rooms: [],
-      departments: ["COMMUNICATION"],
+      departments: [],
       accounts: [],
       last_backup_date: "",
       backup_reminder_days: 7,
-      salaries: [{ id: "tech", job: "Technicien", rate_versions: [] }],
+      salaries: [],
       services: [],
       global_tasks: [],
       schedulable_tasks: []
@@ -48,26 +48,15 @@ function activity(overrides: any = {}) {
     id: "act-1",
     name: "Activité test",
     date_start: "2025-08-01",
-    date_end: "2025-08-01",
     client_type: "externe",
-    department: "CLIENT EXTERNE",
-    state: "facturee",
     distributions: [],
-    reservations: [{ room_name: "Salle A", slots: [{ date: "2025-08-01", start_time: "09:00", end_time: "12:00" }], staff: [], services: [], fees: [] }],
+    reservations: [],
     deleted: false,
     ...overrides
   };
 }
 
-// An externe activity whose calculated subtotal is just its fee (no room configured → no room tariff).
-function withFee(amount: number) {
-  return [{ room_name: "Salle A", slots: [{ date: "2025-08-01", start_time: "18:00", end_time: "22:00" }], staff: [], services: [], fees: [{ amount }] }];
-}
-
-const kpiValues = (container: HTMLElement) => Array.from(container.querySelectorAll(".dash-kpis .stat-value")).map(el => el.textContent || "");
-
 test.beforeEach(() => {
-  (globalThis as any).localStorage.clear();
   setAppState(baseState());
   reconciliationState.results = [];
   document.body.innerHTML = "";
@@ -75,175 +64,378 @@ test.beforeEach(() => {
 
 test.afterEach(() => cleanup());
 
-test("KPIs separate billed revenue (GL distributions) from confirmed revenue (calculated subtotal)", () => {
+test("renders the headline figures: activities, hours, revenue, reconciliation", () => {
   setAppState(
     baseState({
-      activities: [
-        activity({ id: "billed", distributions: [{ amount: 100 }, { amount: 50 }] }),
-        activity({ id: "confirmed", state: "planifiee", date_start: "2026-05-01", date_end: "2026-05-01", reservations: withFee(250) }),
-        activity({ id: "blank", name: " ", distributions: [{ amount: 999 }] })
-      ]
+      activities: [activity({ distributions: [{ amount: 100 }, { amount: 50 }] }), activity({ id: "act-2", name: "", distributions: [{ amount: 999 }] })]
     })
   );
+
   const { container } = render(<DashboardView />);
-  const values = kpiValues(container);
-  assert.match(values[0], /150,00/);
-  assert.match(values[1], /250,00/);
-  assert.equal(values[3], "7 h"); // 3 h morning + 4 h evening
+
+  const values = Array.from(container.querySelectorAll(".stat-value")).map(el => el.textContent);
+  assert.equal(values[0], "1"); // blank activity excluded
+  assert.match(values[2]!, /150,00/); // revenue formatted as currency
 });
 
-test("the month filter narrows every KPI and is remembered", () => {
-  setAppState(
-    baseState({
-      activities: [
-        activity({ id: "aug", distributions: [{ amount: 100 }] }),
-        activity({ id: "oct", date_start: "2025-10-03", date_end: "2025-10-03", distributions: [{ amount: 40 }] })
-      ]
-    })
-  );
-  const { container, getByLabelText } = render(<DashboardView />);
-  assert.match(kpiValues(container)[0], /140,00/);
+test("shows the reconciliation rate computed from reconciliationState.results", () => {
+  reconciliationState.results = [
+    { status: "valid" },
+    { status: "valid" },
+    { status: "diff" },
+    { status: "unentered" } // excluded from the denominator
+  ];
 
-  fireEvent.change(getByLabelText("Mois"), { target: { value: "2025-10" } });
-  assert.match(kpiValues(container)[0], /40,00/);
-  assert.equal(JSON.parse(localStorage.getItem("outil_marie_dashboard_filters")!).month, "2025-10");
-});
-
-test("a saved month outside the selected period is ignored", () => {
-  localStorage.setItem("outil_marie_dashboard_filters", JSON.stringify({ month: "2027-01" }));
-  setAppState(baseState({ activities: [activity({ distributions: [{ amount: 100 }] })] }));
   const { container } = render(<DashboardView />);
-  assert.match(kpiValues(container)[0], /100,00/);
+  const values = Array.from(container.querySelectorAll(".stat-value")).map(el => el.textContent);
+  assert.equal(values[3], "67%"); // 2 valid / 3 app-side records, rounded
 });
 
-test("client, department and moment filters combine, and the reset button clears them", () => {
+test("renders the horizontal bar breakdowns (month, department, client category, room, account)", () => {
+  setAppState(baseState({ activities: [activity({ distributions: [{ account_code: "4100", amount: 10 }] })] }));
+  const { container } = render(<DashboardView />);
+  assert.equal(container.querySelectorAll("canvas").length, 0);
+  assert.deepEqual(
+    Array.from(container.querySelectorAll(".dash-breakdown .dash-card-title")).map(el => el.textContent),
+    ["Par mois", "Par département", "Par catégorie de client", "Par salle", "Revenus par compte du Grand Livre"]
+  );
+});
+
+test("shows a prompt instead of employee stats when no salary is configured", () => {
+  const { container, getByText } = render(<DashboardView />);
+  assert.equal(container.querySelector("#dashboard-employee-select")!.textContent, "Choisir un employé / emploi...");
+  getByText("Veuillez sélectionner un employé ou emploi pour afficher les statistiques correspondantes.");
+});
+
+test("auto-selects the first configured salary and shows its stats by default", () => {
   setAppState(
     baseState({
+      settings: {
+        ...baseState().settings,
+        salaries: [
+          { id: "sal-1", job: "Technicien", rate_versions: [{ id: "rv-1", effective_date: "", rate: 25 }] },
+          { id: "sal-2", job: "Régisseur", rate_versions: [{ id: "rv-2", effective_date: "", rate: 30 }] }
+        ]
+      },
       activities: [
-        activity({ id: "ext", distributions: [{ amount: 100 }] }),
-        activity({ id: "com", client_type: "interne", department: "COMMUNICATION", distributions: [{ amount: 30 }] }),
-        activity({ id: "soir", distributions: [{ amount: 7 }], reservations: withFee(7) })
+        activity({
+          reservations: [{ staff: [{ salary_id: "sal-1", tarif_id: "t1", hours: 4, count: 1, overtime_hours: 0 }] }]
+        })
       ]
     })
   );
-  const { container, getByLabelText, getByText } = render(<DashboardView />);
-  fireEvent.change(getByLabelText("Moment"), { target: { value: "soir" } });
-  assert.match(kpiValues(container)[0], /7,00/);
 
-  fireEvent.change(getByLabelText("Moment"), { target: { value: "" } });
-  fireEvent.change(getByLabelText("Département"), { target: { value: "COMMUNICATION" } });
-  assert.match(kpiValues(container)[0], /30,00/);
-
-  fireEvent.click(getByText("Réinitialiser les filtres (1)"));
-  assert.match(kpiValues(container)[0], /137,00/);
+  const { container } = render(<DashboardView />);
+  const select = container.querySelector("#dashboard-employee-select") as HTMLSelectElement;
+  assert.equal(select.value, "sal-1");
+  const figures = container.querySelectorAll("#dash-employee-figures dd");
+  assert.match(figures[0].textContent!, /4.0 h/); // 4h x 1 count
 });
 
-test("'À facturer' lists past approved or planned activities from every period, with a total", () => {
+test("switching the employee select updates the displayed stats", () => {
+  setAppState(
+    baseState({
+      settings: {
+        ...baseState().settings,
+        salaries: [
+          { id: "sal-1", job: "Technicien", rate_versions: [{ id: "rv-1", effective_date: "", rate: 25 }] },
+          { id: "sal-2", job: "Régisseur", rate_versions: [{ id: "rv-2", effective_date: "", rate: 40 }] }
+        ]
+      },
+      activities: [
+        activity({
+          id: "act-1",
+          reservations: [{ staff: [{ salary_id: "sal-1", tarif_id: "t1", hours: 4, count: 1, overtime_hours: 0 }] }]
+        }),
+        activity({
+          id: "act-2",
+          reservations: [{ staff: [{ salary_id: "sal-2", tarif_id: "t1", hours: 2, count: 1, overtime_hours: 0 }] }]
+        })
+      ]
+    })
+  );
+
+  const { container } = render(<DashboardView />);
+  const select = container.querySelector("#dashboard-employee-select") as HTMLSelectElement;
+
+  fireEvent.change(select, { target: { value: "sal-2" } });
+
+  assert.equal(select.value, "sal-2");
+  const amountCell = container.querySelectorAll("#dash-employee-figures dd")[2];
+  assert.match(amountCell.textContent!, /80,00/); // 2h x 40$
+});
+
+test("shows 'Aucune activité facturée' when the selected employee has no contributing activities", () => {
+  setAppState(
+    baseState({
+      settings: {
+        ...baseState().settings,
+        salaries: [{ id: "sal-1", job: "Technicien", rate_versions: [{ id: "rv-1", effective_date: "", rate: 25 }] }]
+      },
+      activities: []
+    })
+  );
+
+  const { getByText } = render(<DashboardView />);
+  getByText("Aucune activité facturée dans cette période.");
+});
+
+test("lists one row per selected quarter, with the correct hours/amount aggregated per quarter", () => {
+  setAppState(
+    baseState({
+      settings: {
+        ...baseState().settings,
+        salaries: [{ id: "sal-1", job: "Technicien", rate_versions: [{ id: "rv-1", effective_date: "", rate: 10 }] }]
+      },
+      selected_quarters: [1, 2],
+      activities: [
+        activity({
+          id: "act-q1",
+          date_start: "2025-08-01", // Q1
+          reservations: [{ staff: [{ salary_id: "sal-1", tarif_id: "t1", hours: 3, count: 1, overtime_hours: 0 }] }]
+        }),
+        activity({
+          id: "act-q2",
+          date_start: "2025-11-01", // Q2
+          reservations: [{ staff: [{ salary_id: "sal-1", tarif_id: "t1", hours: 5, count: 1, overtime_hours: 1 }] }]
+        })
+      ]
+    })
+  );
+
+  const { container } = render(<DashboardView />);
+  const rows = container.querySelectorAll(".table-responsive")[1].querySelectorAll("tbody tr");
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].textContent!, /Trimestre 1/);
+  assert.match(rows[0].textContent!, /3.0 h/);
+  assert.match(rows[1].textContent!, /Trimestre 2/);
+  assert.match(rows[1].textContent!, /5.0 h/);
+  assert.match(rows[1].textContent!, /1.0 h/);
+});
+
+test("lists the contributing activities detail table, most recent first", () => {
+  setAppState(
+    baseState({
+      settings: {
+        ...baseState().settings,
+        salaries: [{ id: "sal-1", job: "Technicien", rate_versions: [{ id: "rv-1", effective_date: "", rate: 10 }] }]
+      },
+      activities: [
+        activity({
+          id: "act-early",
+          name: "Activité de août",
+          date_start: "2025-08-01",
+          reservations: [{ staff: [{ salary_id: "sal-1", tarif_id: "t1", hours: 2, count: 1, overtime_hours: 0 }] }]
+        }),
+        activity({
+          id: "act-late",
+          name: "Activité de décembre",
+          date_start: "2025-12-01",
+          reservations: [{ staff: [{ salary_id: "sal-1", tarif_id: "t1", hours: 3, count: 1, overtime_hours: 0 }] }]
+        })
+      ]
+    })
+  );
+
+  const { container } = render(<DashboardView />);
+  const detailRows = container.querySelectorAll(".table-responsive")[2].querySelectorAll("tbody tr");
+  assert.equal(detailRows.length, 2);
+  assert.match(detailRows[0].textContent!, /Activité de décembre/);
+  assert.match(detailRows[1].textContent!, /Activité de août/);
+});
+
+test("renders the yearly job hours summary table correctly", () => {
+  setAppState(
+    baseState({
+      settings: {
+        ...baseState().settings,
+        salaries: [
+          { id: "sal-1", job: "Technicien", rate_versions: [] },
+          { id: "sal-2", job: "Hôte", rate_versions: [] }
+        ]
+      },
+      activities: [
+        activity({
+          id: "act-1",
+          date_start: "2025-08-01",
+          reservations: [
+            { staff: [{ salary_id: "sal-1", hours: 4, count: 2, overtime_hours: 1 }] }
+          ]
+        })
+      ]
+    })
+  );
+
+  const { container } = render(<DashboardView />);
+  const table = container.querySelectorAll(".table-responsive")[0];
+  const rows = table.querySelectorAll("tbody tr");
+
+  assert.equal(rows.length, 2);
+
+  // Row for Technicien: 4 * 2 = 8h reg, 1 * 2 = 2h sup. Total = 10h
+  assert.match(rows[0].textContent!, /Technicien/);
+  assert.match(rows[0].textContent!, /8.0 h/);
+  assert.match(rows[0].textContent!, /2.0 h/);
+  assert.match(rows[0].textContent!, /10.0 h/);
+
+  // Row for Hôte: 0h
+  assert.match(rows[1].textContent!, /Hôte/);
+  assert.match(rows[1].textContent!, /0.0 h/);
+});
+
+const slot = (date: string, start_time: string, end_time: string) => ({ date, start_time, end_time });
+
+function seasonState() {
+  return baseState({
+    settings: { ...baseState().settings, departments: ["Arts"], rooms: [{ name: "Salle A", pricing_grids: [] }, { name: "Salle B", pricing_grids: [] }] },
+    activities: [
+      activity({
+        id: "concert",
+        name: "Concert",
+        date_start: "2025-09-12",
+        billed_at: "2025-09-20",
+        reservations: [{ room_name: "Salle A", slots: [slot("2025-09-12", "18:30", "22:30")] }],
+        distributions: [{ account_code: "4100", amount: 800 }]
+      }),
+      activity({
+        id: "reunion",
+        name: "Réunion",
+        date_start: "2025-10-15",
+        state: "terminee",
+        client_type: "interne",
+        department: "Arts",
+        reservations: [{ room_name: "Salle B", slots: [slot("2025-10-15", "09:00", "11:00")] }],
+        distributions: []
+      })
+    ]
+  });
+}
+
+function splitRows(container: HTMLElement, titleId: string) {
+  const card = container.querySelector(`#${titleId}`)!.closest("section")!;
+  return Array.from(card.querySelectorAll(".dash-split-row")).map(row =>
+    Array.from(row.querySelectorAll(".dash-split-name, .dash-split-hours, .dash-split-count")).map(el => el.textContent).join(" | ")
+  );
+}
+
+test("billed and unbilled hours: billed, then the unbilled total and its three parts", () => {
+  setAppState(seasonState());
+  const { container } = render(<DashboardView />);
+  assert.deepEqual(splitRows(container, "dash-billing-title"), [
+    "Facturées | 4 h | 1 activité",
+    "Non facturées | 2 h | 1 activité",
+    "À facturer | 0 h | 0 activité",
+    "Non confirmées | 0 h | 0 activité",
+    "Sans frais | 2 h | 1 activité"
+  ]);
+});
+
+test("day or evening: hours split by the evening threshold, which can be changed", () => {
+  setAppState(seasonState());
+  const { container } = render(<DashboardView />);
+  assert.deepEqual(splitRows(container, "dash-moment-title"), ["Jour | 2 h | 1 activité", "Soir | 4 h | 1 activité"]);
+
+  fireEvent.change(container.querySelector("#dash-evening")!, { target: { value: "19:00" } });
+  assert.deepEqual(splitRows(container, "dash-moment-title"), ["Jour | 2,5 h | 2 activités", "Soir | 3,5 h | 1 activité"]);
+  fireEvent.change(container.querySelector("#dash-evening")!, { target: { value: "17:00" } });
+});
+
+test("the department filter scopes every figure and can be reset", () => {
+  setAppState(seasonState());
+  const { container, getByText } = render(<DashboardView />);
+  fireEvent.change(container.querySelector("#dash-department")!, { target: { value: "Arts" } });
+  const values = Array.from(container.querySelectorAll(".stat-value")).map(el => el.textContent);
+  assert.equal(values[0], "1");
+  assert.equal(values[1], "2 h");
+  assert.match(container.querySelector(".dash-scope")!.textContent!, /1 activité correspondant aux filtres/);
+
+  fireEvent.click(getByText("Réinitialiser les filtres"));
+  assert.equal(container.querySelector(".stat-value")!.textContent, "2");
+});
+
+test("one month: only that month's activities, and no month breakdown", () => {
+  setAppState(seasonState());
+  const { container } = render(<DashboardView />);
+  fireEvent.click(Array.from(container.querySelectorAll(".dash-segment")).find(b => b.textContent === "Un mois")!);
+  fireEvent.change(container.querySelector("#dash-month")!, { target: { value: "2025-10" } });
+  assert.equal(container.querySelector(".stat-value")!.textContent, "1");
+  assert.match(container.querySelector(".dash-scope")!.textContent!, /^Octobre 2025/);
+  assert.equal(
+    Array.from(container.querySelectorAll(".dash-breakdown .dash-card-title")).some(el => el.textContent === "Par mois"),
+    false
+  );
+  fireEvent.click(Array.from(container.querySelectorAll(".dash-segment")).find(b => b.textContent === "Trimestres choisis")!);
+});
+
+test("breakdowns follow the chosen measure and offer a table with all three measures", () => {
+  setAppState(seasonState());
+  const { container } = render(<DashboardView />);
+  const roomCard = container.querySelector("#dash-by-room-title")!.closest("section")!;
+  const bars = () =>
+    Array.from(roomCard.querySelectorAll(".dash-bar-row")).map(r =>
+      `${r.querySelector(".dash-bar-label")!.textContent} ${r.querySelector(".dash-bar-value")!.textContent}`.replace(/\s/g, " ")
+    );
+  assert.deepEqual(bars(), ["Salle A 4 h", "Salle B 2 h"]);
+
+  fireEvent.click(Array.from(container.querySelectorAll(".dash-segment")).find(b => b.textContent === "Revenus")!);
+  assert.deepEqual(bars(), ["Salle A 800 $"], "rooms with no revenue are left out of the revenue bars");
+
+  fireEvent.click(roomCard.querySelector(".dash-view-toggle")!);
+  const headers = Array.from(roomCard.querySelectorAll("thead th")).map(th => th.textContent);
+  assert.deepEqual(headers, ["Salle", "Heures", "Activités", "Revenus"]);
+  fireEvent.click(Array.from(container.querySelectorAll(".dash-segment")).find(b => b.textContent === "Heures")!);
+});
+
+test("no matching activity: an empty state with a reset", () => {
+  setAppState(seasonState());
+  const { container, getByText } = render(<DashboardView />);
+  fireEvent.change(container.querySelector("#dash-room")!, { target: { value: "__no_room__" } });
+  getByText("Aucune activité ne correspond à cette période et à ces filtres.");
+  assert.equal(container.querySelectorAll(".dash-breakdown").length, 0);
+  fireEvent.click(container.querySelector(".dash-empty-state button")!);
+  assert.equal(container.querySelectorAll(".dash-breakdown").length, 5);
+});
+
+test("clicking a bar filters on it, clicking again removes the filter", () => {
+  setAppState(seasonState());
+  const { container } = render(<DashboardView />);
+  const row = () =>
+    Array.from(container.querySelector("#dash-by-department-title")!.closest("section")!.querySelectorAll(".dash-bar-row")).find(r => /Arts/.test(r.textContent!))!;
+  fireEvent.click(row());
+  assert.equal((container.querySelector("#dash-department") as HTMLSelectElement).value, "Arts");
+  assert.equal(container.querySelector(".stat-value")!.textContent, "1");
+  fireEvent.keyDown(row(), { key: "Enter" });
+  assert.equal(container.querySelector(".stat-value")!.textContent, "2");
+});
+
+test("revenue per month is compared with the previous year, and a month filters the dashboard", () => {
+  const state = seasonState();
+  state.activities.push(activity({ id: "old", name: "Concert 2024", date_start: "2024-09-10", billed_at: "2024-09-20", distributions: [{ amount: 500 }] }));
+  setAppState(state);
+  const { container } = render(<DashboardView />);
+  const september = () =>
+    Array.from(container.querySelectorAll(".dash-compare-row")).find(r => /Septembre 2025/.test(r.textContent!))!;
+  assert.match(september().textContent!.replace(/\s/g, " "), /800 \$.*an dernier 500 \$/);
+  fireEvent.click(september());
+  assert.match(container.querySelector(".dash-scope")!.textContent!, /^Septembre 2025/);
+  fireEvent.click(september());
+  assert.match(container.querySelector(".dash-scope")!.textContent!, /^Année 2025-2026/);
+});
+
+test("past confirmed activities are listed to bill, whatever the period and filters", () => {
   setAppState(
     baseState({
       activities: [
-        activity({ id: "old", name: "Gala passé", state: "planifiee", date_start: "2024-03-01", date_end: "2024-03-01", reservations: withFee(300) }),
-        activity({ id: "future", name: "Gala futur", state: "planifiee", date_start: "2099-03-01", date_end: "2099-03-01", reservations: withFee(900) }),
-        activity({ id: "done", name: "Déjà facturé", state: "facturee", distributions: [{ amount: 10 }] })
+        activity({ id: "late", name: "Gala", state: "approuvee", date_start: "2020-02-01", distributions: [{ amount: 250 }] }),
+        activity({ id: "billed", name: "Déjà facturée", date_start: "2020-02-01", billed_at: "2020-03-01", distributions: [{ amount: 1 }] })
       ]
     })
   );
   const { container, getByText } = render(<DashboardView />);
-  const table = container.querySelector("#dash-to-bill table") as HTMLElement;
-  within(table).getByText("Gala passé");
-  assert.equal(within(table).queryByText("Gala futur"), null);
-  assert.equal(within(table).queryByText("Déjà facturé"), null);
-  assert.match(kpiValues(container)[2], /300,00/);
+  const list = within(container.querySelector("#dash-to-bill") as HTMLElement);
+  list.getByText("Gala");
+  assert.equal(list.queryByText("Déjà facturée"), null);
   getByText("1 activité passée à facturer");
 });
 
-test("the analysis table regroups by department with a total row", () => {
-  setAppState(
-    baseState({
-      activities: [
-        activity({ id: "a", distributions: [{ amount: 100 }] }),
-        activity({ id: "b", client_type: "interne", department: "COMMUNICATION", distributions: [{ amount: 30 }] })
-      ]
-    })
-  );
-  const { container, getByRole } = render(<DashboardView />);
-  fireEvent.click(within(getByRole("group", { name: "Regrouper par" })).getByText("Département"));
-  const table = container.querySelector("#dash-analysis table") as HTMLElement;
-  const rows = Array.from(table.querySelectorAll("tbody tr")).map(tr => tr.querySelector("td")!.textContent);
-  assert.deepEqual(rows, ["CLIENT EXTERNE", "COMMUNICATION"]);
-  const total = Array.from(table.querySelectorAll("tfoot td")).map(td => td.textContent);
-  assert.equal(total[1], "2");
-  assert.match(total[5]!, /130,00/);
-});
-
-test("clicking a month in the analysis table filters the dashboard on that month", () => {
-  setAppState(
-    baseState({
-      activities: [activity({ id: "aug", distributions: [{ amount: 100 }] }), activity({ id: "oct", date_start: "2025-10-03", distributions: [{ amount: 40 }] })]
-    })
-  );
-  const { container, getByLabelText } = render(<DashboardView />);
-  fireEvent.click(within(container.querySelector("#dash-analysis table") as HTMLElement).getByText("oct. 2025"));
-  assert.equal((getByLabelText("Mois") as HTMLSelectElement).value, "2025-10");
-  assert.match(kpiValues(container)[0], /40,00/);
-});
-
-test("draws the four charts when there is data, and empty states otherwise", () => {
-  setAppState(
-    baseState({
-      activities: [activity({ distributions: [{ amount: 100 }], reservations: [{ room_name: "Salle A", slots: [{ start_time: "09:00", end_time: "12:00" }], staff: [{ salary_id: "tech", hours: 4, count: 1 }] }] })]
-    })
-  );
-  const first = render(<DashboardView />);
-  assert.equal(first.container.querySelectorAll("canvas").length, 4);
-  cleanup();
-
-  setAppState(baseState());
-  const { container, getByText } = render(<DashboardView />);
-  assert.equal(container.querySelectorAll("canvas").length, 0);
-  getByText("Aucun revenu pour cette période et ces filtres.");
-  getByText("Toutes les activités passées sont facturées.");
-});
-
-test("'À traiter' lists drafts and waiting submissions of the period and GL issues, hiding zero counts", () => {
-  setAppState(
-    baseState({
-      activities: [
-        activity({ id: "a1", state: "brouillon" }),
-        activity({ id: "a2", state: "brouillon" }),
-        activity({ id: "a3", state: "soumise" }),
-        activity({ id: "a5", state: "brouillon", date_start: "2024-08-01" }) // other fiscal year
-      ]
-    })
-  );
-  reconciliationState.results = [{ status: "valid" }, { status: "diff" }];
-  const { container, getByText } = render(<DashboardView />);
-  getByText("2 brouillons à compléter");
-  getByText("1 soumission en attente du client");
-  getByText("1 écart de montant avec le GL");
-  assert.equal(container.querySelectorAll(".attention-item").length, 3);
-});
-
-test("clicking a draft count opens the activity log filtered on drafts", () => {
-  setAppState(baseState({ activities: [activity({ state: "brouillon" })] }));
-  const { getByText } = render(<DashboardView />);
-  fireEvent.click(getByText("1 brouillon à compléter"));
-  const saved = JSON.parse(localStorage.getItem("outil_marie_ui_state")!);
-  assert.deepEqual(saved.activities.filterStatuses, ["brouillon"]);
-  assert.equal(saved.activities.page, 1);
-});
-
-test("shows 'Rien à traiter' when the GL is imported and nothing is pending", () => {
-  reconciliationState.results = [{ status: "valid" }];
-  const { getByText } = render(<DashboardView />);
-  getByText("Rien à traiter pour cette période.");
-});
-
-test("a dashboard-only viewer gets plain KPI cards and no links to other views", () => {
-  localStorage.setItem("outil_marie_role_override_debug", "dashboard_only");
-  setAppState(baseState({ activities: [activity({ state: "brouillon" }), activity({ id: "b", distributions: [{ amount: 5 }] })] }));
-  const { container, queryByText } = render(<DashboardView />);
-  assert.equal(container.querySelectorAll(".dash-kpis button").length, 0);
-  assert.equal(queryByText("1 brouillon à compléter"), null);
-  assert.equal(queryByText("Importer le Grand Livre pour vérifier le rapprochement"), null);
-});
+export {};

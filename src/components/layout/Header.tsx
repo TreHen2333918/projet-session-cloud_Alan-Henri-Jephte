@@ -3,13 +3,20 @@ import { GlobalSearch } from "./GlobalSearch.tsx";
 import { QuickAccess } from "./QuickAccess.tsx";
 import { PeriodSelector } from "./PeriodSelector.tsx";
 import { NAV_ITEMS } from "./Sidebar.tsx";
+import { SyncStatusPill } from "./SyncStatusPill.tsx";
+import { canAccessView } from "../../state/permissions.ts";
 
 interface HeaderProps {
   currentView: string;
   onSelectView: (view: string) => void;
+  /** Small screens: the sidebar is a slide-in panel opened by the menu button. */
+  navOpen?: boolean;
+  onToggleNav?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView }) => {
+export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView, navOpen = false, onToggleNav }) => {
+  // Search, quick access and the action buttons all lead to activities.
+  const canOpenActivities = canAccessView("activities");
   const currentLabel = React.useMemo(() => {
     const item = NAV_ITEMS.find(n => n.id === currentView);
     return item ? item.label : "Application";
@@ -19,19 +26,34 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView }) => 
     <header className="top-bar">
       {/* Row 1: View Title on Left, Global Search & Quick Access on Right */}
       <div className="top-bar-row">
-        <h1 id="view-title" className="top-bar-title" style={{ margin: 0 }}>
-          {currentLabel}
-        </h1>
+        <div className="top-bar-heading">
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-controls="app-sidebar"
+            aria-expanded={navOpen}
+            aria-label="Menu principal"
+            onClick={onToggleNav}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
+            </svg>
+          </button>
+          <h1 id="view-title" className="top-bar-title" style={{ margin: 0 }}>
+            {currentLabel}
+          </h1>
+        </div>
         <div className="top-bar-actions" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <GlobalSearch onSelectView={onSelectView} />
-          <QuickAccess onSelectView={onSelectView} />
+          <SyncStatusPill />
+          {canOpenActivities && <GlobalSearch onSelectView={onSelectView} />}
+          {canOpenActivities && <QuickAccess onSelectView={onSelectView} />}
         </div>
       </div>
 
       {/* Row 2: Period Selector on Left, Quick Action Buttons on Right */}
       <div className="top-bar-row" style={{ marginTop: "4px" }}>
         <PeriodSelector />
-        <div className="top-bar-actions" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        {canOpenActivities && <div className="top-bar-actions" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <button
             type="button"
             className="btn btn-secondary btn-compact"
@@ -62,7 +84,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView }) => 
           >
             + Nouvelle Activité
           </button>
-        </div>
+        </div>}
       </div>
     </header>
   );

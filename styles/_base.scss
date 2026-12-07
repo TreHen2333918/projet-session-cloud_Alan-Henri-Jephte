@@ -4,6 +4,10 @@
   padding: 0;
 }
 
+html {
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-sans);
   font-weight: 300;
@@ -13,7 +17,10 @@ body {
   color: var(--text-primary);
   display: flex;
   height: 100vh;
-  overflow: hidden;
+  /* dvh follows the visible height on phones (the address bar shows and hides). */
+  height: 100dvh;
+  overflow: hidden; /* Safari < 16, which ignores clip */
+  overflow: clip;
   transition: var(--transition-smooth);
 }
 
@@ -33,7 +40,10 @@ body {
 #root {
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow: hidden; /* Safari < 16, which ignores clip */
+  /* clip, unlike hidden, can't be scrolled by focus() or scrollIntoView() either, which used to
+     shift the whole app sideways when an off-screen element took the focus. */
+  overflow: clip;
 }
 
 .app-container {

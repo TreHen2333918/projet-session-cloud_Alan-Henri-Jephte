@@ -1,14 +1,17 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useAppState, saveDatabaseOrRollback } from "../../state/state.ts";
 import { getTheme, setTheme } from "../../state/settings-repository.ts";
 import { getCurrentUserRole, canAccessView } from "../../state/permissions.ts";
-import { getSignedInEmail, signOut } from "../../services/auth.ts";
+import { useSyncStatus } from "../../state/sync-status.ts";
 import logoUrl from "../../assets/logo.png";
 
 interface SidebarProps {
   currentView: string;
   onSelectView: (view: string) => void;
   onOpenHelp: () => void;
+  /** Small screens only: the sidebar is shown as a slide-in panel over the page. */
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 export const NAV_ITEMS = [
@@ -20,11 +23,63 @@ export const NAV_ITEMS = [
   { id: "backup", label: "Sauvegarde & Export", shortcut: "Alt + 6", iconPath: "M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z" }
 ];
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView, onOpenHelp }) => {
+const SIGN_OUT_ICON = "M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z";
+
+/** Who is signed in, and the way out. In the development-only local mode, says so instead. */
+const SidebarAccount: React.FC = () => {
+  const status = useSyncStatus();
+  const [busy, setBusy] = useState(false);
+  const isLocal = status.mode === "local";
+  const email = status.user?.email || "";
+
+  const handleSignOut = async () => {
+    setBusy(true);
+    try {
+      // Loaded on demand: keeps Firebase out of this module (and of the tests that render it).
+      const { endSession } = await import("../../services/firebase/session-mode.ts");
+      await endSession();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="sidebar-account">
+      <p className="sidebar-account-who">
+        <span className="sidebar-account-caption">{isLocal ? "Mode local (développement)" : "Connecté en tant que"}</span>
+        <span className="sidebar-account-email" title={isLocal ? undefined : email}>
+          {isLocal ? "Données de ce navigateur" : email}
+        </span>
+      </p>
+      <button
+        type="button"
+        id="sign-out-btn"
+        className="theme-toggle-btn sidebar-signout"
+        onClick={() => void handleSignOut()}
+        disabled={busy}
+        aria-busy={busy}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d={SIGN_OUT_ICON} />
+        </svg>
+        <span>{busy ? "Déconnexion…" : isLocal ? "Quitter le mode local" : "Se déconnecter"}</span>
+      </button>
+    </div>
+  );
+};
+
+export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView, onOpenHelp, isOpen = false, onClose }) => {
   const theme = useAppState(s => s.settings.theme || "dark");
+  const closeButtonRef = React.useRef<HTMLButtonElement>(null);
+
+  // Opening the slide-in panel moves the focus into it.
+  useEffect(() => {
+    // preventScroll: the panel is still sliding in from off-screen, and focusing it would
+    // otherwise scroll the whole app sideways to reveal it.
+    if (isOpen) closeButtonRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
   // Views allowed for the signed-in user's role (from /members/{uid}) — see state/permissions.ts.
   const visibleNavItems = NAV_ITEMS.filter(item => canAccessView(item.id, getCurrentUserRole()));
-  const signedInEmail = getSignedInEmail();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -57,10 +112,21 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView, onO
   };
 
   return (
-    <aside className="sidebar">
+    <aside
+      className="sidebar"
+      id="app-sidebar"
+      aria-label="Navigation principale"
+      role={isOpen ? "dialog" : undefined}
+      aria-modal={isOpen ? true : undefined}
+    >
       <div className="sidebar-header">
         <img src={logoUrl} alt="Logo" className="sidebar-logo-img" />
         <span className="sidebar-title">Gestion des services communautaires</span>
+        <button ref={closeButtonRef} type="button" className="sidebar-close" aria-label="Fermer le menu" onClick={onClose}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+          </svg>
+        </button>
       </div>
 
       <nav className="nav-menu">
@@ -82,6 +148,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView, onO
       </nav>
 
       <div className="sidebar-footer">
+        <SidebarAccount />
+
         <button
           id="theme-toggle"
           className="theme-toggle-btn"
@@ -114,23 +182,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView, onO
           </svg>
           <span style={{ marginLeft: "8px" }}>Centre d'aide / Manuel</span>
         </button>
-
-        <button
-          type="button"
-          className="theme-toggle-btn"
-          style={{ width: "100%", justifyContent: "flex-start" }}
-          onClick={() => void signOut()}
-        >
-          <svg viewBox="0 0 24 24">
-            <path d="M10.09 15.59 11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z" />
-          </svg>
-          <span style={{ marginLeft: "8px" }}>Se déconnecter</span>
-        </button>
-        {signedInEmail && (
-          <div className="sidebar-user" title={signedInEmail}>
-            {signedInEmail}
-          </div>
-        )}
       </div>
     </aside>
   );

@@ -8,7 +8,7 @@ Raccourcis clavier des vues : Alt+1 à Alt+6.
 
 ## 1. Tableau de bord (Alt+1)
 - [ ] La vue se charge sans erreur console.
-- [ ] Les graphiques (Chart.js) s'affichent avec des données cohérentes.
+- [ ] Tableau de bord : les filtres (période, jour ou soir, département, catégorie, salle) changent les chiffres et les barres, et la vue en tableau donne les mêmes valeurs.
 - [ ] Les statistiques/chiffres résumés correspondent aux données réelles.
 
 ## 2. Activités (Alt+2)

@@ -8,7 +8,9 @@ import { getActivityById } from "../../state/activities-repository.ts";
 import { commitActivityPatch } from "../form.ts";
 import { deriveActivityState } from "../activity-state.ts";
 import { autoSaveActivityForm } from "../financials.ts";
-import { pickAndLinkFile, openLinkedFile, unlinkFile, generateAndLinkFile } from "./actions.ts";
+import { pickAndLinkFile, openLinkedFile, unlinkFile, generateAndLinkFile, uploadLegacyFile } from "./actions.ts";
+import { escapeHtml } from "../../utils/utils.ts";
+import { hasAttachedFile, attachmentsUnavailableReason } from "../../services/attachments.ts";
 import { renderPdfPreview, renderXlsxPreview, XLSX_PREVIEW_CONTAINER_IDS } from "./preview.ts";
 
 const FILE_STATUS_CONTAINER_IDS: Record<"submission" | "contract" | "form", string> = {
@@ -29,10 +31,19 @@ function renderFileLinkStatus(kind: "submission" | "contract" | "form", act: any
   const container = document.getElementById(FILE_STATUS_CONTAINER_IDS[kind]);
   if (!container) return;
 
-  const linkId = act[kind].file_link_id;
-  const linkedLabel = linkId
-    ? `<span class="badge badge-success">Fichier lié</span>`
-    : `<span style="color: var(--text-muted);">Aucun fichier lié</span>`;
+  const info = act[kind] || {};
+  const linkId = hasAttachedFile(info);
+  const isLegacy = !info.file?.path && !!info.file_link_id;
+  const unavailable = attachmentsUnavailableReason();
+  const linkedLabel = info.file?.path
+    ? `<span class="badge badge-success" title="${escapeHtml(info.file.uploaded_by ? "Ajouté par " + info.file.uploaded_by : "")}">Fichier partagé : ${escapeHtml(info.file.name)}</span>`
+    : isLegacy
+      ? `<span class="badge badge-warning" title="Ce fichier n'existe que sur le poste qui l'a lié">Fichier local, à téléverser</span>`
+      : `<span style="color: var(--text-muted);">Aucun fichier</span>`;
+  const legacyBtnHtml = isLegacy
+    ? `<button type="button" class="btn btn-primary" id="${kind}-upload-legacy-btn" style="padding: 6px 12px; font-size: 0.85rem;">Téléverser pour l'équipe</button>`
+    : "";
+  const unavailableHtml = unavailable ? `<span class="file-link-unavailable" style="color: var(--text-muted); font-size: 0.85rem;">${escapeHtml(unavailable)}</span>` : "";
 
   let transitionBtnHtml = "";
   if (kind === "submission") {
@@ -66,16 +77,19 @@ function renderFileLinkStatus(kind: "submission" | "contract" | "form", act: any
     ${linkedLabel}
     ${generateContractBtnHtml}
     ${generateSoumissionBtnHtml}
-    <button type="button" class="btn btn-secondary" id="${kind}-link-file-btn" style="padding: 6px 12px; font-size: 0.85rem;">${linkId ? "Changer le fichier lié" : "Lier un fichier"}</button>
+    ${legacyBtnHtml}
+    <button type="button" class="btn btn-secondary" id="${kind}-link-file-btn" style="padding: 6px 12px; font-size: 0.85rem;"${unavailable ? " disabled" : ""}>${linkId ? "Remplacer le fichier" : "Ajouter un fichier"}</button>
     ${linkId ? `<button type="button" class="btn btn-secondary" id="${kind}-open-file-btn" style="padding: 6px 12px; font-size: 0.85rem;">Ouvrir</button>` : ""}
     ${previewToggleBtnHtml}
-    ${linkId ? `<button type="button" class="btn btn-danger" id="${kind}-unlink-file-btn" style="padding: 6px 12px; font-size: 0.85rem;">Retirer le lien</button>` : ""}
+    ${linkId ? `<button type="button" class="btn btn-danger" id="${kind}-unlink-file-btn" style="padding: 6px 12px; font-size: 0.85rem;">Retirer le fichier</button>` : ""}
     ${transitionBtnHtml}
+    ${unavailableHtml}
   `;
 
   container.querySelector(`#${kind}-link-file-btn`)!.addEventListener("click", () => pickAndLinkFile(act.id, kind));
   const openBtn = container.querySelector(`#${kind}-open-file-btn`);
-  if (openBtn) openBtn.addEventListener("click", () => openLinkedFile(linkId));
+  if (openBtn) openBtn.addEventListener("click", () => openLinkedFile(act.id, kind));
+  container.querySelector(`#${kind}-upload-legacy-btn`)?.addEventListener("click", () => uploadLegacyFile(act.id, kind));
   const unlinkBtn = container.querySelector(`#${kind}-unlink-file-btn`);
   if (unlinkBtn) unlinkBtn.addEventListener("click", () => unlinkFile(act.id, kind));
   const toggleBtn = container.querySelector(`#${kind}-toggle-preview-btn`);

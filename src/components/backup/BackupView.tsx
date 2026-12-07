@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useAppState, appState, saveDatabase, saveDatabaseOrRollback, saveSafetyBackupToDb, seedDatabase } from "../../state/state.ts";
+import { useAppState, appState, saveDatabase, saveDatabaseOrRollback, saveSafetyBackupToDb, seedDatabase, isCloudMode } from "../../state/state.ts";
 import { getBackupReminderDays, setBackupReminderDays, setLastBackupDate } from "../../state/settings-repository.ts";
 import { showToast } from "../../utils/utils.ts";
 import { logError } from "../../utils/logger.ts";
@@ -76,7 +76,10 @@ export const BackupView: React.FC = () => {
   };
 
   const handleResetDatabase = () => {
-    if (window.confirm("ÊTES-VOUS SÛR ? Cette action va EFFACER TOUTES LES ACTIVITÉS saisies et réinitialiser l'application.")) {
+    const firstWarning = isCloudMode()
+      ? "ÊTES-VOUS SÛR ? Cette action va EFFACER TOUTES LES ACTIVITÉS DE L'ÉQUIPE, pour toutes les personnes qui utilisent l'application, et remettre la configuration d'origine."
+      : "ÊTES-VOUS SÛR ? Cette action va EFFACER TOUTES LES ACTIVITÉS saisies et réinitialiser l'application.";
+    if (window.confirm(firstWarning)) {
       if (window.confirm("CONFIRMATION FINALE : Réinitialiser complètement la base de données ?")) {
         (async () => {
           try {
@@ -94,7 +97,7 @@ export const BackupView: React.FC = () => {
 
   return (
     <div className="view-content" style={{ padding: "20px 0" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px", marginBottom: "24px" }}>
+      <div className="backup-grid">
         {/* Export Card */}
         <div className="stat-card" style={{ gap: "16px" }}>
           <h3 className="chart-title">Exportations de Données</h3>
@@ -185,7 +188,7 @@ export const BackupView: React.FC = () => {
       </div>
 
       {/* Status & Reminder Parameters */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px", marginBottom: "24px" }}>
+      <div className="backup-grid">
         <div className="stat-card" style={{ gap: "16px" }}>
           <h3 className="chart-title">Statut de la Sauvegarde</h3>
           <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)" }}>Consultez la date de la dernière exportation réussie et le statut actuel.</p>
@@ -278,7 +281,8 @@ export const BackupView: React.FC = () => {
       <div className="stat-card" style={{ gap: "16px", marginBottom: "24px" }}>
         <h3 className="chart-title">Sauvegardes de sécurité automatiques</h3>
         <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)" }}>
-          Avant une restauration, une réinitialisation ou une mise à jour, l'application conserve une copie automatique des données précédentes.
+          Avant une restauration, une réinitialisation ou une mise à jour, l'application conserve une copie automatique des données précédentes
+          {isCloudMode() ? ", sur cet ordinateur seulement (elle est effacée à la déconnexion)." : "."}
         </p>
         <div id="safety-backups-list" style={{ display: "flex", flexDirection: "column", gap: "8px" }}></div>
       </div>
@@ -300,7 +304,9 @@ export const BackupView: React.FC = () => {
       <div className="stat-card" style={{ gap: "16px", borderColor: "rgba(244, 63, 94, 0.2)", backgroundColor: "rgba(244, 63, 94, 0.02)" }}>
         <h3 className="chart-title" style={{ color: "var(--danger)" }}>Zone de Danger</h3>
         <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)" }}>
-          Effacez définitivement toutes les activités saisies localement et réinitialisez l'application à son état d'origine.
+          {isCloudMode()
+            ? "Effacez définitivement toutes les activités de l'équipe (pour tous les comptes) et remettez la configuration d'origine. Une copie de sécurité est gardée sur cet ordinateur seulement."
+            : "Effacez définitivement toutes les activités saisies localement et réinitialisez l'application à son état d'origine."}
         </p>
         <div>
           <button id="backup-reset-db" type="button" className="btn btn-danger" onClick={handleResetDatabase}>

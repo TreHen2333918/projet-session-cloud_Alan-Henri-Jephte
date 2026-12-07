@@ -28,6 +28,11 @@
   display: flex;
   align-items: center;
   gap: 12px;
+
+  .btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 .period-selector-widget {
@@ -170,4 +175,52 @@
 
 .mode-estimation .estimation-hide {
   display: none !important;
+}
+
+/* Synchronisation status (SyncStatusPill.tsx): text and icon, never the colour alone. */
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  background-color: var(--bg-main);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 400;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  svg {
+    @include icon-svg(16px);
+    flex-shrink: 0;
+  }
+}
+
+.sync-pill-ok svg {
+  color: var(--success-text);
+}
+
+.sync-pill-busy svg {
+  color: var(--link);
+}
+
+.sync-pill-offline {
+  color: var(--warning-text);
+  background-color: var(--warning-light);
+  border-color: transparent;
+}
+
+.sync-pill-error {
+  color: var(--danger-text);
+  background-color: var(--danger-light);
+  border-color: transparent;
+}
+
+.sync-pill-local {
+  color: var(--info-text);
+  background-color: var(--info-light);
+  border-color: transparent;
 }

@@ -2,6 +2,10 @@
  * calendar-view.tsx - Activities calendar modal (day/week/month views of activities, colored by
  * the room(s) they're booked in).
  *
+ * Activities are placed on the days their rooms are booked (reservation slots), and the room chips
+ * above the grid filter the calendar on one or several rooms (choice remembered on this computer):
+ * see services/calendar-entries.ts. Views: day, week, month and a list (default on phones).
+ *
  * <CalendarModal> is rendered directly by App.tsx's own tree (same pattern as settings/mount.ts's
  * useSettingsCommand/<SettingsView command={...}>), not mounted as a second, detached React root —
  * that used to createRoot() into a #calendar-modal-root div nobody but this module cared about.
@@ -16,10 +20,18 @@
  * useCalendarCommand().
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { parseLocalDateStr } from "../state/state.ts";
+import { parseLocalDateStr, useAppState } from "../state/state.ts";
 import { getActivities } from "../state/activities-repository.ts";
 import { getRooms } from "../state/settings-repository.ts";
 import { getRoomColor, getReservationRoomLabel } from "../utils/utils.ts";
+import {
+  buildCalendarIndex,
+  roomFilterOptions,
+  sanitizeRoomFilter,
+  formatTimeRange,
+  NO_ROOM_KEY,
+  type CalendarEntry
+} from "../services/calendar-entries.ts";
 import { openActivityDrawer, openActivityDetailModal } from "../activities-dom/financials.ts";
 import { createDraftActivity } from "../activities-dom/form.ts";
 
@@ -39,11 +51,15 @@ const MONTH_NAMES_FR = [
 ];
 const DAY_NAMES_FR = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const MAX_EVENTS_PER_DAY = 3;
+const ROOM_FILTER_KEY = "outil_marie_calendar_rooms";
+const PHONE_QUERY = "(max-width: 39.99rem)";
 
-type ViewMode = "day" | "week" | "month";
+type ViewMode = "day" | "week" | "month" | "list";
+
+const VIEW_LABELS: Record<ViewMode, string> = { day: "Jour", week: "Semaine", month: "Mois", list: "Liste" };
 
 // ---------------------------------------------------------------------------
-// Pure helpers (no DOM) — ported as-is from calendar.js
+// Pure helpers (no DOM)
 // ---------------------------------------------------------------------------
 
 function getWeekStart(date: Date) {
@@ -59,38 +75,57 @@ function toDateStr(date: Date) {
   return `${y}-${m}-${d}`;
 }
 
-interface ParsedActivity {
-  act: any;
-  start: Date;
-  end: Date;
+function longDateLabel(dateStr: string) {
+  const d = parseLocalDateStr(dateStr);
+  return `${DAY_NAMES_FR[d.getDay()]} ${d.getDate()} ${MONTH_NAMES_FR[d.getMonth()].toLowerCase()}`;
 }
 
-function getParsedActivities(): ParsedActivity[] {
-  const list: ParsedActivity[] = [];
-  getActivities().forEach(act => {
-    if (act.deleted) return;
-    if (!act.name || act.name.trim() === "" || !act.date_start) return;
-    const start = parseLocalDateStr(act.date_start);
-    const end = act.date_end ? parseLocalDateStr(act.date_end) : start;
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) return;
-    list.push({ act, start, end });
-  });
-  return list;
+function loadRoomFilter(): string[] {
+  try {
+    return sanitizeRoomFilter(JSON.parse(localStorage.getItem(ROOM_FILTER_KEY) || "[]"), getRoomNames());
+  } catch {
+    return [];
+  }
 }
 
-function getActivitiesForDay(dateStr: string, parsedList?: ParsedActivity[]) {
-  const day = parseLocalDateStr(dateStr);
-  const list = parsedList || getParsedActivities();
-  const matches: any[] = [];
-  list.forEach(item => {
-    if (day >= item.start && day <= item.end) matches.push(item.act);
-  });
-  return matches;
+function saveRoomFilter(keys: string[]) {
+  try {
+    localStorage.setItem(ROOM_FILTER_KEY, JSON.stringify(keys));
+  } catch {
+    // Storage unavailable: the filter just isn't remembered.
+  }
+}
+
+function getRoomNames(): string[] {
+  return (getRooms() || []).map((r: { name: string }) => r.name).filter(Boolean);
+}
+
+function isPhoneScreen(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.(PHONE_QUERY).matches;
+}
+
+/** Colour of an entry: its first (filtered) room's colour. */
+function entryColor(entry: CalendarEntry) {
+  const first = entry.bookings[0];
+  if (!first) return getRoomColor("");
+  return getRoomColor(first.key === NO_ROOM_KEY ? first.label : first.key);
+}
+
+/** "Salle A, Salle B" or, when the rooms have different hours, "Salle A (18:00 - 22:00), ...". */
+function entryRoomsLabel(entry: CalendarEntry) {
+  if (entry.bookings.length === 0) return "";
+  const sameHours = entry.bookings.every(b => b.start === entry.bookings[0].start && b.end === entry.bookings[0].end);
+  return entry.bookings
+    .map(b => {
+      const hours = formatTimeRange(b.start, b.end);
+      return !sameHours && hours ? `${b.label} (${hours})` : b.label;
+    })
+    .filter(Boolean)
+    .join(", ");
 }
 
 // ---------------------------------------------------------------------------
-// Hover preview (measured after render via useLayoutEffect, same clamp-to-viewport logic
-// as the original's "set innerHTML then measure offsetWidth/Height" sequence)
+// Hover preview (measured after render via useLayoutEffect, clamped to the viewport)
 // ---------------------------------------------------------------------------
 
 interface HoverState {
@@ -137,89 +172,190 @@ function EventHoverPreview({ hover }: { hover: HoverState | null }) {
 }
 
 // ---------------------------------------------------------------------------
-// Day cell (shared by month/week views) and day-view event row
+// Day cell (month/week views) and list item (day/list views)
 // ---------------------------------------------------------------------------
+
+interface EventHandlers {
+  onOpenDay: (dateStr: string) => void;
+  onQuickAdd: (dateStr: string) => void;
+  onEventClick: (id: string) => void;
+  onHover: (act: any, e: React.MouseEvent | React.FocusEvent) => void;
+  onUnhover: () => void;
+}
 
 function DayCell({
   dateStr,
   dayNum,
   isToday,
   tall,
-  onOpenDay,
-  onQuickAdd,
-  onEventClick,
-  onHover,
-  onUnhover,
-  parsedList
+  entries,
+  handlers
 }: {
   dateStr: string;
   dayNum: number | null;
   isToday: boolean;
   tall?: boolean;
-  onOpenDay: (dateStr: string) => void;
-  onQuickAdd: (dateStr: string) => void;
-  onEventClick: (id: string) => void;
-  onHover: (act: any, e: React.MouseEvent) => void;
-  onUnhover: () => void;
-  parsedList?: ParsedActivity[];
+  entries: CalendarEntry[];
+  handlers: EventHandlers;
 }) {
-  const dayActivities = getActivitiesForDay(dateStr, parsedList);
   const displayNum = dayNum !== null ? dayNum : parseLocalDateStr(dateStr).getDate();
   const maxVisible = tall ? MAX_EVENTS_PER_DAY + 2 : MAX_EVENTS_PER_DAY;
-  const visible = dayActivities.slice(0, maxVisible);
-  const remaining = dayActivities.slice(maxVisible);
+  const visible = entries.slice(0, maxVisible);
+  const remaining = entries.slice(maxVisible);
+  const dayLabel = longDateLabel(dateStr);
 
   return (
     <div
       className={`event-calendar-cell${isToday ? " today" : ""}${tall ? " tall" : ""}`}
       data-date={dateStr}
       onClick={e => {
-        if (
-          (e.target as HTMLElement).closest(".event-calendar-event") ||
-          (e.target as HTMLElement).closest(".event-calendar-quick-add-btn")
-        ) {
+        const target = e.target as HTMLElement;
+        if (target.closest(".event-calendar-event") || target.closest(".event-calendar-quick-add-btn") || target.closest(".event-calendar-cell-daynum")) {
           return;
         }
-        onOpenDay(dateStr);
+        handlers.onOpenDay(dateStr);
       }}
     >
       <button
         type="button"
         className="event-calendar-quick-add-btn"
         title="Créer une activité à cette date"
+        aria-label={`Créer une activité le ${dayLabel}`}
         onClick={e => {
           e.stopPropagation();
-          onQuickAdd(dateStr);
+          handlers.onQuickAdd(dateStr);
         }}
       >
         +
       </button>
-      <div className="event-calendar-cell-daynum">{displayNum}</div>
-      {visible.map(act => {
-        const color = getRoomColor(getReservationRoomLabel((act.reservations || [])[0]));
-        const roomsLabel = (act.reservations || []).map(getReservationRoomLabel).join(", ");
+      <button
+        type="button"
+        className="event-calendar-cell-daynum"
+        aria-label={`${dayLabel}${isToday ? " (aujourd'hui)" : ""}, ${entries.length} activité${entries.length > 1 ? "s" : ""}`}
+        onClick={() => handlers.onOpenDay(dateStr)}
+      >
+        {displayNum}
+      </button>
+      {visible.map(entry => {
+        const act = entry.act;
+        const roomsLabel = entryRoomsLabel(entry);
         return (
-          <div
+          <button
+            type="button"
             key={act.id}
             className="event-calendar-event"
-            style={{ backgroundColor: color }}
+            style={{ backgroundColor: entryColor(entry) }}
             title={`${act.name}${roomsLabel ? ` (${roomsLabel})` : ""}`}
             onClick={e => {
               e.stopPropagation();
-              onEventClick(act.id);
+              handlers.onEventClick(act.id);
             }}
-            onMouseEnter={e => onHover(act, e)}
-            onMouseLeave={onUnhover}
+            onMouseEnter={e => handlers.onHover(act, e)}
+            onMouseLeave={handlers.onUnhover}
+            onFocus={e => handlers.onHover(act, e)}
+            onBlur={handlers.onUnhover}
           >
+            {tall && entry.start && <span className="event-calendar-event-time">{entry.start}</span>}
             {act.name}
-          </div>
+          </button>
         );
       })}
       {remaining.length > 0 && (
-        <div className="event-calendar-more" title={remaining.map(a => a.name).join(", ")}>
+        <div className="event-calendar-more" title={remaining.map(e => e.act.name).join(", ")}>
           +{remaining.length} de plus
         </div>
       )}
+    </div>
+  );
+}
+
+function EntryItem({ entry, handlers }: { entry: CalendarEntry; handlers: EventHandlers }) {
+  const act = entry.act;
+  const color = entryColor(entry);
+  const roomsLabel = entryRoomsLabel(entry) || "Sans salle";
+  const timeLabel = formatTimeRange(entry.start, entry.end);
+  return (
+    <button
+      type="button"
+      className="event-calendar-day-item"
+      style={{ borderLeftColor: color }}
+      onClick={() => handlers.onEventClick(act.id)}
+      onMouseEnter={e => handlers.onHover(act, e)}
+      onMouseLeave={handlers.onUnhover}
+    >
+      <span className="event-calendar-day-item-time">{timeLabel || "Horaire à préciser"}</span>
+      <span className="event-calendar-day-item-info">
+        <span className="event-calendar-day-item-name">{act.name}</span>
+        <span className="event-calendar-day-item-meta">
+          <span>{roomsLabel}</span>
+          {act.responsable && (
+            <span>
+              <span className="sr-only">, </span>
+              {act.responsable}
+            </span>
+          )}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Room filter
+// ---------------------------------------------------------------------------
+
+function RoomFilter({
+  selected,
+  open,
+  onToggleOpen,
+  onToggle,
+  onShowAll
+}: {
+  selected: string[];
+  open: boolean;
+  onToggleOpen: () => void;
+  onToggle: (key: string) => void;
+  onShowAll: () => void;
+}) {
+  const options = roomFilterOptions(getRoomNames());
+  const allShown = selected.length === 0;
+  const summary = allShown
+    ? "toutes"
+    : selected.length === 1
+      ? options.find(o => o.key === selected[0])?.label || "1 salle"
+      : `${selected.length} choisies`;
+  return (
+    <div className={`event-calendar-room-filter${open ? " open" : ""}`}>
+      <button
+        type="button"
+        className="event-calendar-room-toggle"
+        aria-expanded={open}
+        aria-controls="calendar-room-chips"
+        onClick={onToggleOpen}
+      >
+        <span className="event-calendar-room-filter-label">Salles :</span>
+        <span className="event-calendar-room-summary">{summary}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="event-calendar-room-chevron">
+          <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+        </svg>
+      </button>
+      <div id="calendar-room-chips" className="event-calendar-legend" role="group" aria-label="Salles affichées" hidden={!open}>
+        <button type="button" className="event-calendar-room-chip" aria-pressed={allShown} onClick={onShowAll}>
+          Toutes
+        </button>
+        {options.map(option => (
+          <button
+            type="button"
+            key={option.key}
+            className="event-calendar-room-chip"
+            aria-pressed={selected.includes(option.key)}
+            onClick={() => onToggle(option.key)}
+          >
+            {option.key !== NO_ROOM_KEY && <span className="room-color-swatch" style={{ backgroundColor: getRoomColor(option.key) }} aria-hidden="true" />}
+            {option.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -238,16 +374,23 @@ export function CalendarModal({ command }: { command: Command | null }) {
   const [isOpen, setIsOpen] = useState(false);
   const [refDate, setRefDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<ViewMode>("month");
-  const [legendOpen, setLegendOpen] = useState(true);
+  const [roomFilter, setRoomFilter] = useState<string[]>(() => loadRoomFilter());
+  // The chips double as the room legend; with many rooms they start folded (one line).
+  const [roomsOpen, setRoomsOpen] = useState(() => getRoomNames().length <= 6);
   const [hover, setHover] = useState<HoverState | null>(null);
+  // Re-render when activities or rooms are replaced (a colleague's edit arriving while it's open).
+  useAppState(s => s.activities);
+  useAppState(s => s.settings.rooms);
 
   const lastSeqRef = useRef(0);
   useEffect(() => {
     if (!command || command.seq === lastSeqRef.current) return;
     lastSeqRef.current = command.seq;
     setRefDate(command.refDate);
-    setViewMode(command.viewMode);
-    setLegendOpen(getRooms().length <= 5);
+    // The month grid is too dense for a phone: the list of the month shows the same activities.
+    setViewMode(command.viewMode === "month" && isPhoneScreen() ? "list" : command.viewMode);
+    setRoomFilter(loadRoomFilter());
+    setRoomsOpen(getRoomNames().length <= 6);
     setIsOpen(true);
   }, [command]);
 
@@ -309,24 +452,43 @@ export function CalendarModal({ command }: { command: Command | null }) {
     }
   };
 
-  const onHover = (act: any, e: React.MouseEvent) =>
-    setHover({ act, anchorRect: (e.currentTarget as HTMLElement).getBoundingClientRect() });
-  const onUnhover = () => setHover(null);
+  const handlers: EventHandlers = {
+    onOpenDay: goToDay,
+    onQuickAdd: quickAdd,
+    onEventClick: openEvent,
+    onHover: (act, e) => setHover({ act, anchorRect: (e.currentTarget as HTMLElement).getBoundingClientRect() }),
+    onUnhover: () => setHover(null)
+  };
 
   const navigate = (direction: number) => {
     const d = new Date(refDate);
-    if (viewMode === "month") d.setMonth(d.getMonth() + direction);
+    if (viewMode === "month" || viewMode === "list") d.setMonth(d.getMonth() + direction, 1);
     else if (viewMode === "week") d.setDate(d.getDate() + direction * 7);
     else d.setDate(d.getDate() + direction);
     setRefDate(d);
   };
 
-  const rooms = getRooms();
-  const parsedList = getParsedActivities();
+  const toggleRoom = (key: string) => {
+    const next = roomFilter.includes(key) ? roomFilter.filter(k => k !== key) : [...roomFilter, key];
+    setRoomFilter(next);
+    saveRoomFilter(next);
+  };
+
+  const showAllRooms = () => {
+    setRoomFilter([]);
+    saveRoomFilter([]);
+  };
+
+  // Rebuilt on every render, like the previous per-render parse: cheap, and never stale after an
+  // in-place edit of an activity.
+  const index = buildCalendarIndex(getActivities(), roomFilter.length > 0 ? new Set(roomFilter) : null);
+  const entriesFor = (dateStr: string) => index.get(dateStr) || [];
+  const filterNote = roomFilter.length > 0 ? " pour les salles choisies" : "";
 
   let monthLabel = "";
   let gridClass = "event-calendar-grid-month";
   let body: React.ReactNode = null;
+  const today = new Date();
 
   if (viewMode === "month") {
     const year = refDate.getFullYear();
@@ -336,13 +498,12 @@ export function CalendarModal({ command }: { command: Command | null }) {
     const firstDayIndex = new Date(year, month, 1).getDay();
     const lastDay = new Date(year, month + 1, 0).getDate();
     const prevLastDay = new Date(year, month, 0).getDate();
-    const today = new Date();
     const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
 
     const cells: React.ReactNode[] = [];
     for (let x = firstDayIndex; x > 0; x--) {
       cells.push(
-        <div key={`prev-${x}`} className="event-calendar-cell other-month">
+        <div key={`prev-${x}`} className="event-calendar-cell other-month" aria-hidden="true">
           <div className="event-calendar-cell-daynum">{prevLastDay - x + 1}</div>
         </div>
       );
@@ -355,12 +516,8 @@ export function CalendarModal({ command }: { command: Command | null }) {
           dateStr={dateStr}
           dayNum={i}
           isToday={isCurrentMonth && today.getDate() === i}
-          onOpenDay={goToDay}
-          onQuickAdd={quickAdd}
-          onEventClick={openEvent}
-          onHover={onHover}
-          onUnhover={onUnhover}
-          parsedList={parsedList}
+          entries={entriesFor(dateStr)}
+          handlers={handlers}
         />
       );
     }
@@ -368,7 +525,7 @@ export function CalendarModal({ command }: { command: Command | null }) {
     const nextMonthPadding = (7 - (totalCells % 7)) % 7;
     for (let j = 1; j <= nextMonthPadding; j++) {
       cells.push(
-        <div key={`next-${j}`} className="event-calendar-cell other-month">
+        <div key={`next-${j}`} className="event-calendar-cell other-month" aria-hidden="true">
           <div className="event-calendar-cell-daynum">{j}</div>
         </div>
       );
@@ -389,7 +546,6 @@ export function CalendarModal({ command }: { command: Command | null }) {
     const weekEnd = new Date(weekStart);
     weekEnd.setDate(weekEnd.getDate() + 6);
     monthLabel = `${weekStart.getDate()} ${MONTH_NAMES_FR[weekStart.getMonth()]} - ${weekEnd.getDate()} ${MONTH_NAMES_FR[weekEnd.getMonth()]} ${weekEnd.getFullYear()}`;
-    const today = new Date();
 
     const headers: React.ReactNode[] = [];
     const cells: React.ReactNode[] = [];
@@ -409,12 +565,8 @@ export function CalendarModal({ command }: { command: Command | null }) {
           dayNum={null}
           isToday={toDateStr(today) === dateStr}
           tall
-          onOpenDay={goToDay}
-          onQuickAdd={quickAdd}
-          onEventClick={openEvent}
-          onHover={onHover}
-          onUnhover={onUnhover}
-          parsedList={parsedList}
+          entries={entriesFor(dateStr)}
+          handlers={handlers}
         />
       );
     }
@@ -424,50 +576,68 @@ export function CalendarModal({ command }: { command: Command | null }) {
         {cells}
       </>
     );
+  } else if (viewMode === "list") {
+    const year = refDate.getFullYear();
+    const month = refDate.getMonth();
+    monthLabel = `${MONTH_NAMES_FR[month]} ${year}`;
+    gridClass = "event-calendar-grid-list";
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const days: { dateStr: string; entries: CalendarEntry[] }[] = [];
+    for (let i = 1; i <= lastDay; i++) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(i).padStart(2, "0")}`;
+      const entries = entriesFor(dateStr);
+      if (entries.length > 0) days.push({ dateStr, entries });
+    }
+    body =
+      days.length === 0 ? (
+        <div className="event-calendar-day-empty">Aucune activité ce mois-ci{filterNote}.</div>
+      ) : (
+        days.map(({ dateStr, entries }) => (
+          <section key={dateStr} className="event-calendar-list-day" aria-labelledby={`calendar-list-${dateStr}`}>
+            <h4 id={`calendar-list-${dateStr}`} className={`event-calendar-list-date${toDateStr(today) === dateStr ? " today" : ""}`}>
+              {longDateLabel(dateStr)}
+              {toDateStr(today) === dateStr && <span className="event-calendar-list-today"> (aujourd'hui)</span>}
+            </h4>
+            {entries.map(entry => (
+              <EntryItem key={entry.act.id} entry={entry} handlers={handlers} />
+            ))}
+          </section>
+        ))
+      );
   } else {
     const dateStr = toDateStr(refDate);
     monthLabel = `${DAY_NAMES_FR[refDate.getDay()]} ${refDate.getDate()} ${MONTH_NAMES_FR[refDate.getMonth()]} ${refDate.getFullYear()}`;
     gridClass = "event-calendar-grid-day";
-    const dayActivities = getActivitiesForDay(dateStr, parsedList);
+    const dayEntries = entriesFor(dateStr);
 
-    body =
-      dayActivities.length === 0 ? (
-        <div className="event-calendar-day-empty">Aucune activité prévue cette journée.</div>
-      ) : (
-        dayActivities.map(act => {
-          const color = getRoomColor(getReservationRoomLabel((act.reservations || [])[0]));
-          const roomsLabel = (act.reservations || []).map(getReservationRoomLabel).join(", ") || "-";
-          const timeLabel = act.start_time || act.end_time ? `${act.start_time || "?"} - ${act.end_time || "?"}` : "";
-          return (
-            <div
-              key={act.id}
-              className="event-calendar-day-item"
-              style={{ borderLeftColor: color }}
-              onClick={() => openEvent(act.id)}
-              onMouseEnter={e => onHover(act, e)}
-              onMouseLeave={onUnhover}
-            >
-              <div className="event-calendar-day-item-color" style={{ backgroundColor: color }} />
-              <div className="event-calendar-day-item-info">
-                <div className="event-calendar-day-item-name">{act.name}</div>
-                <div className="event-calendar-day-item-meta">
-                  {roomsLabel}
-                  {timeLabel ? ` • ${timeLabel}` : ""}
-                  {act.responsable ? ` • ${act.responsable}` : ""}
-                </div>
-              </div>
-            </div>
-          );
-        })
-      );
+    body = (
+      <>
+        {dayEntries.length === 0 ? (
+          <div className="event-calendar-day-empty">Aucune activité prévue cette journée{filterNote}.</div>
+        ) : (
+          dayEntries.map(entry => <EntryItem key={entry.act.id} entry={entry} handlers={handlers} />)
+        )}
+        <button type="button" className="event-calendar-add-day-btn" onClick={() => quickAdd(dateStr)}>
+          Créer une activité ce jour
+        </button>
+      </>
+    );
   }
+
+  const isShowingToday =
+    viewMode === "day"
+      ? toDateStr(refDate) === toDateStr(today)
+      : viewMode === "week"
+        ? toDateStr(getWeekStart(refDate)) === toDateStr(getWeekStart(today))
+        : refDate.getFullYear() === today.getFullYear() && refDate.getMonth() === today.getMonth();
+  const previousLabel = viewMode === "day" ? "Jour précédent" : viewMode === "week" ? "Semaine précédente" : "Mois précédent";
+  const nextLabel = viewMode === "day" ? "Jour suivant" : viewMode === "week" ? "Semaine suivante" : "Mois suivant";
 
   return (
     <>
       <div
         id="calendar-modal"
-        className={`modal${isOpen ? " active" : ""}`}
-        style={{ width: 980, maxWidth: "96vw" }}
+        className={`modal calendar-modal${isOpen ? " active" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="calendar-modal-title"
@@ -485,54 +655,40 @@ export function CalendarModal({ command }: { command: Command | null }) {
         <div className="modal-content">
           <div className="event-calendar-toolbar">
             <div className="event-calendar-header">
-              <button type="button" className="calendar-nav-btn" onClick={() => navigate(-1)}>
+              <button type="button" className="calendar-nav-btn" aria-label={previousLabel} onClick={() => navigate(-1)}>
                 &lt;
               </button>
-              <span className="event-calendar-month-label">{monthLabel}</span>
-              <button type="button" className="calendar-nav-btn" onClick={() => navigate(1)}>
+              <span className="event-calendar-month-label" aria-live="polite">
+                {monthLabel}
+              </span>
+              <button type="button" className="calendar-nav-btn" aria-label={nextLabel} onClick={() => navigate(1)}>
                 &gt;
               </button>
+              <button type="button" className="event-calendar-today-btn" disabled={isShowingToday} onClick={() => setRefDate(new Date())}>
+                Aujourd'hui
+              </button>
             </div>
-            <div className="event-calendar-view-switch">
-              {(["day", "week", "month"] as ViewMode[]).map(v => (
+            <div className="event-calendar-view-switch" role="group" aria-label="Affichage">
+              {(["day", "week", "month", "list"] as ViewMode[]).map(v => (
                 <button
                   key={v}
                   type="button"
                   className={`event-calendar-view-btn${viewMode === v ? " active" : ""}`}
+                  aria-pressed={viewMode === v}
                   onClick={() => setViewMode(v)}
                 >
-                  {v === "day" ? "Jour" : v === "week" ? "Semaine" : "Mois"}
+                  {VIEW_LABELS[v]}
                 </button>
               ))}
             </div>
           </div>
-          <details
-            className="event-calendar-legend-details"
-            open={legendOpen}
-            onToggle={e => setLegendOpen((e.target as HTMLDetailsElement).open)}
-          >
-            <summary className="event-calendar-legend-summary">
-              <span className="legend-summary-title">Légende des salles</span>
-              <span className="legend-summary-preview">
-                {rooms.map((r: { name: string }) => (
-                  <span key={r.name} className="room-color-dot" style={{ backgroundColor: getRoomColor(r.name) }} title={r.name} />
-                ))}
-              </span>
-              <span className="legend-chevron">
-                <svg viewBox="0 0 24 24" width="16" height="16">
-                  <path fill="currentColor" d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
-                </svg>
-              </span>
-            </summary>
-            <div className="event-calendar-legend">
-              {rooms.map((r: { name: string }) => (
-                <span key={r.name} className="event-calendar-legend-item">
-                  <span className="room-color-swatch" style={{ backgroundColor: getRoomColor(r.name) }} />
-                  {r.name}
-                </span>
-              ))}
-            </div>
-          </details>
+          <RoomFilter
+            selected={roomFilter}
+            open={roomsOpen}
+            onToggleOpen={() => setRoomsOpen(o => !o)}
+            onToggle={toggleRoom}
+            onShowAll={showAllRooms}
+          />
           <div className={`event-calendar-grid ${gridClass}`}>{body}</div>
         </div>
         <div className="modal-footer">

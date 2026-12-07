@@ -1,13 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Relative `base`: the built index.html loads its scripts and styles relative to itself, so the
-// same build works wherever it is served — at the root of Firebase Hosting
-// (https://outil-marie.web.app/) or under a GitHub Pages sub-path
-// (https://<user>.github.io/<repo>/). The app has no client-side router, so relative paths are
-// safe. The old absolute "/outil_marie/" only matched a repo of that name and broke elsewhere.
+// `base` is "/" because Firebase Hosting serves the app from the root of its domain
+// (https://projet-final-cloud.web.app/). It used to be "/outil_marie/" for the old GitHub Pages
+// URL; if the app is ever served from a sub-path again, this has to change with it.
 export default defineConfig({
-  base: "./",
+  base: "/",
   plugins: [react()],
   build: {
     rollupOptions: {

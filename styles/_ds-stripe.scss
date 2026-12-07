@@ -165,12 +165,6 @@ tr:hover td {
 }
 
 /* ---------- Dashboard (src/components/dashboard-view.tsx) ---------- */
-.ds-stripe {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
 .stats-grid {
   gap: 16px;
 }
@@ -193,7 +187,7 @@ tr:hover td {
 }
 
 .stat-value {
-  font-size: 40px;
+  font-size: 32px;
   line-height: 1.05;
   font-weight: 300;
   letter-spacing: -0.02em;
@@ -259,10 +253,6 @@ tr:hover td {
 
 .charts-grid {
   gap: 16px;
-}
-
-.ds-stripe .charts-grid + .charts-grid {
-  margin-top: 0 !important; /* the wrapper's 24px gap replaces the inline 20px margins */
 }
 
 .chart-card {

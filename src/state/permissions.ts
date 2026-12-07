@@ -1,13 +1,22 @@
 /**
  * permissions.ts - Role-based view access. The role comes from the signed-in user's
- * /members/{uid} document (see services/auth.ts and firestore.rules).
+ * /members/{uid} document (see services/firebase/members.ts and firestore.rules).
  *
  * This only decides which views the UI shows. Real enforcement of who may read or write data is
  * Firestore's security rules, once the data lives there.
  */
-import { getSignedInRole } from "../services/auth.ts";
-
 export type UserRole = "full_access" | "dashboard_only";
+
+// Set by AuthGate once the signed-in user's role is known; null in tests and in local mode.
+let signedInRole: UserRole | null = null;
+
+export function setSignedInRole(role: UserRole | null): void {
+  signedInRole = role;
+}
+
+export function getSignedInRole(): UserRole | null {
+  return signedInRole;
+}
 
 // Views each role may see, by the same view ids used in Sidebar.tsx's NAV_ITEMS / App.tsx's
 // currentView. A role with no entry here (like "full_access") is treated as unrestricted — every
@@ -34,8 +43,8 @@ function getDebugOverride(): UserRole | null {
   return null;
 }
 
-// The signed-in user's role from /members/{uid} (services/auth.ts). With no signed-in user (the
-// test environment — the real app never renders without one, see AuthGate.tsx) it falls back to
+// The signed-in user's role from /members/{uid}. With no signed-in user (tests and the
+// development-only local mode) it falls back to
 // the debug override or "full_access".
 export function getCurrentUserRole(): UserRole {
   const signedIn = getSignedInRole();

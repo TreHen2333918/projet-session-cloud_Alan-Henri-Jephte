@@ -22,11 +22,27 @@ import { initReconciliationHandlers } from "./components/reconciliation-mount.ts
 import { initCustomDatepickers } from "./activities-dom/datepicker.ts";
 import { initActivitiesSort } from "./activities-dom/history/index.ts";
 import { logError } from "./utils/logger.ts";
-import { restoreUiState } from "./state/state.ts";
+import { restoreUiState, wasCloudDatabaseEmptyOnLoad } from "./state/state.ts";
 import { getActivities } from "./state/activities-repository.ts";
 import { populateDropdowns } from "./navigation.ts";
 import { useCurrentView, setCurrentView } from "./state/view-state.ts";
 import { getCurrentUserRole, canAccessView } from "./state/permissions.ts";
+
+// Below this width the sidebar becomes a slide-in panel (styles/_responsive.scss uses the same value).
+const COMPACT_NAV_QUERY = "(max-width: 59.99rem)";
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = React.useState(() => typeof window !== "undefined" && !!window.matchMedia?.(query).matches);
+  useEffect(() => {
+    const mql = window.matchMedia?.(query);
+    if (!mql) return;
+    const onChange = () => setMatches(mql.matches);
+    onChange();
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
 
 // Fire-and-forget: not needed for the app to be usable, so it doesn't block mounting.
 async function requestPersistentStorage() {
@@ -40,20 +56,78 @@ async function requestPersistentStorage() {
   }
 }
 
+// Shown once after the first sign-in on an empty team database: the data entered so far lives
+// in each person's browser, and a JSON backup made from there brings it into the shared database.
+const EmptyCloudBanner: React.FC<{ onSelectView: (view: string) => void }> = ({ onSelectView }) => {
+  const [visible, setVisible] = React.useState(() => wasCloudDatabaseEmptyOnLoad());
+  if (!visible) return null;
+  return (
+    <div className="backup-alert-banner" role="status">
+      <div className="backup-alert-message">
+        <svg viewBox="0 0 24 24" className="alert-icon" aria-hidden="true">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+        </svg>
+        <span>
+          La base de données de l'équipe est vide. Pour reprendre les activités déjà saisies, importez une sauvegarde JSON faite
+          depuis l'ancienne version de l'application.
+        </span>
+      </div>
+      <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+        <button
+          type="button"
+          className="btn-warning-outline"
+          style={{ whiteSpace: "nowrap" }}
+          onClick={() => {
+            setVisible(false);
+            onSelectView("backup");
+          }}
+        >
+          Importer une sauvegarde
+        </button>
+        <button type="button" className="btn-warning-outline" onClick={() => setVisible(false)}>
+          Masquer
+        </button>
+      </div>
+    </div>
+  );
+};
+
 export const App: React.FC = () => {
   const currentView = useCurrentView();
   // Guards against the persisted/restored view (localStorage, a search/quick-access jump, a
   // keyboard shortcut) being one the current role can't see — falls back to the dashboard rather
   // than rendering nothing. Doesn't touch currentView/view-state.ts itself, just what gets
-  // rendered/highlighted, so nothing here changes today while every role is "full_access".
+  // rendered/highlighted.
   const effectiveView = canAccessView(currentView, getCurrentUserRole()) ? currentView : "dashboard";
   const settingsCommand = useSettingsCommand();
   const calendarCommand = useCalendarCommand();
   const [isHelpOpen, setIsHelpOpen] = React.useState(false);
+  const [navOpen, setNavOpen] = React.useState(false);
+  const isCompactNav = useMediaQuery(COMPACT_NAV_QUERY);
+  const navIsModal = navOpen && isCompactNav;
+
+  // Closing the slide-in menu puts the focus back on the button that opened it, when the focus
+  // was inside the menu (otherwise it would be lost on a hidden element).
+  const closeNav = React.useCallback(() => {
+    const focusWasInMenu = !!document.activeElement && !!document.getElementById("app-sidebar")?.contains(document.activeElement);
+    setNavOpen(false);
+    // After the commit: until then the page behind the menu is still inert and can't take focus.
+    if (focusWasInMenu) setTimeout(() => document.querySelector<HTMLButtonElement>(".nav-toggle")?.focus({ preventScroll: true }), 0);
+  }, []);
 
   const handleSelectView = (view: string) => {
     setCurrentView(view);
+    closeNav();
   };
+
+  useEffect(() => {
+    if (!navIsModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeNav();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [navIsModal, closeNav]);
 
   // One-time wiring for the legacy (non-React) modules still driving the activity drawer,
   // reconciliation, backup, calendar and datepicker DOM handlers — moved here from main.tsx so
@@ -79,35 +153,60 @@ export const App: React.FC = () => {
     initActivitiesSort();
   }, []);
 
+  // The scrolling containers outlive the views: without this, leaving a scrolled dashboard for
+  // Activités (whose container can't be scrolled back by hand) shows an empty page.
+  React.useLayoutEffect(() => {
+    document.querySelectorAll(".main-content, .view-container").forEach(el => {
+      el.scrollTop = 0;
+    });
+  }, [effectiveView]);
+
   useEffect(() => {
+    // Read-only accounts can't open the backup page the reminders point to.
+    if (!canAccessView("backup")) return;
     checkBackupReminder();
     initAutoBackup();
   }, [currentView]);
 
   useEffect(() => {
+    if (!canAccessView("activities")) return;
     const activityId = new URLSearchParams(window.location.search).get("activity");
+    // setCurrentView, not handleSelectView: the menu is closed on first render anyway.
     if (activityId && getActivities().some(a => a.id === activityId && !a.deleted)) {
-      handleSelectView("activities");
+      setCurrentView("activities");
       openActivityDrawer(activityId);
     } else {
       const savedDrawer = getSavedDrawerUiState();
       if (savedDrawer && getActivities().some(a => a.id === savedDrawer.id && !a.deleted)) {
-        handleSelectView("activities");
+        setCurrentView("activities");
         openActivityDrawer(savedDrawer.id, null, savedDrawer.tab);
       }
     }
   }, []);
 
   return (
-    <div className="app-container">
+    <div className={`app-container${navOpen ? " nav-open" : ""}`}>
       <Sidebar
         currentView={effectiveView}
         onSelectView={handleSelectView}
-        onOpenHelp={() => setIsHelpOpen(true)}
+        onOpenHelp={() => {
+          closeNav();
+          setIsHelpOpen(true);
+        }}
+        isOpen={navIsModal}
+        onClose={closeNav}
       />
+      <div className="nav-backdrop" aria-hidden="true" onClick={closeNav} />
 
-      <main className="main-content">
-        <Header currentView={effectiveView} onSelectView={handleSelectView} />
+      <main className="main-content" inert={navIsModal ? true : undefined}>
+        <Header
+          currentView={effectiveView}
+          onSelectView={handleSelectView}
+          navOpen={navIsModal}
+          onToggleNav={() => (navOpen ? closeNav() : setNavOpen(true))}
+        />
+
+        <EmptyCloudBanner onSelectView={handleSelectView} />
 
         {/* Global Backup Banners */}
         <div

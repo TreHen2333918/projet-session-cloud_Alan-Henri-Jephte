@@ -7,11 +7,19 @@
  * file-links/actions.ts but for a directory instead of a single file.
  */
 import { getActivityById } from "../../state/activities-repository.ts";
-import { generateUid, showToast } from "../../utils/utils.ts";
+import { showToast } from "../../utils/utils.ts";
 import { commitActivityPatch } from "../form-state-bar.ts";
-import { idbSetSupportingDocsFolder, idbGetSupportingDocsFolder } from "./db.ts";
+import { idbGetSupportingDocsFolder } from "./db.ts";
 import { renderSupportingDocsStatus } from "./status.ts";
 import { openFilePreviewModal } from "../file-preview/dispatch.ts";
+import {
+  uploadAttachment,
+  downloadAttachment,
+  deleteAttachments,
+  attachmentErrorMessage,
+  attachmentsUnavailableReason,
+  type CloudFile
+} from "../../services/attachments.ts";
 
 interface SupportingDocEntry {
   name: string;
@@ -25,32 +33,6 @@ interface SupportingDocEntry {
   // Kept alongside the handle (rather than re-reading via getFile()) so status.ts can build an
   // image thumbnail without a second disk read of the same file.
   file: File;
-}
-
-// Lets the user pick a folder on disk and links it (via the File System Access API) to the given
-// activity's pièces justificatives — read-only, only stores a reference so the user can browse
-// and open the files it contains later.
-async function pickAndLinkFolder(activityId: string) {
-  if (!window.showDirectoryPicker) {
-    showToast("Le lien de dossier nécessite un navigateur compatible avec l'API File System Access (Chrome ou Edge).", "warning");
-    return;
-  }
-  let handle;
-  try {
-    handle = await window.showDirectoryPicker({ mode: "read" });
-  } catch {
-    return;
-  }
-
-  const linkId = generateUid("supportingdocs");
-  await idbSetSupportingDocsFolder(linkId, { handle, name: handle.name });
-
-  commitActivityPatch(activityId, (act: any) => {
-    act.supporting_docs.folder_link_id = linkId;
-    act.supporting_docs.linked_at = new Date().toISOString().split("T")[0];
-  });
-  const updated = getActivityById(activityId);
-  if (updated) renderSupportingDocsStatus(updated);
 }
 
 // Resolves the stored handle for a link id and makes sure read permission is (still) granted,
@@ -90,86 +72,6 @@ async function listFolderEntries(handle: any, relativePath = "", depth = 0): Pro
   return entries;
 }
 
-// "Aperçu" — opens the file in-app via the generic preview modal (dispatch.ts).
-async function previewSupportingDocFile(fileHandle: any) {
-  try {
-    const file = await fileHandle.getFile();
-    await openFilePreviewModal(file);
-  } catch (e: any) {
-    showToast("Impossible d'afficher l'aperçu : " + e.message, "error");
-  }
-}
-
-// "Ouvrir" — downloads the file as-is, in its native format (no in-app rendering).
-async function downloadSupportingDocFile(fileHandle: any) {
-  try {
-    const file = await fileHandle.getFile();
-    const url = URL.createObjectURL(file);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  } catch (e: any) {
-    showToast("Impossible d'ouvrir le fichier : " + e.message, "error");
-  }
-}
-
-// "Télécharger tout (ZIP)" — bundles every file already listed (no extra disk read, same File
-// objects as the on-screen list) into a single .zip and downloads it. jszip is dynamically
-// imported so it only loads when this is actually used, same as pdfjs-dist/xlsx/docx-preview.
-async function downloadFolderAsZip(folderName: string, entries: SupportingDocEntry[]) {
-  if (entries.length === 0) return;
-
-  try {
-    const { default: JSZip } = await import("jszip");
-    const zip = new JSZip();
-    entries.forEach(entry => zip.file(entry.name, entry.file));
-    const blob = await zip.generateAsync({ type: "blob" });
-
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${folderName}.zip`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  } catch (e: any) {
-    showToast("Impossible de générer le fichier ZIP : " + e.message, "error");
-  }
-}
-
-// Writes dropped files into the root of the linked folder (drag-and-drop upload). Requires
-// upgrading the stored handle's permission from "read" to "readwrite" — the browser prompts the
-// user for that the first time; if refused, nothing is written. Existing files with the same name
-// are overwritten (createWritable() truncates), matching how a real file-explorer drop behaves.
-async function writeFilesToFolder(handle: any, files: File[]): Promise<{ written: number; failed: string[] }> {
-  let perm = await handle.queryPermission({ mode: "readwrite" });
-  if (perm !== "granted") perm = await handle.requestPermission({ mode: "readwrite" });
-  if (perm !== "granted") {
-    showToast("Permission d'écriture refusée : impossible d'ajouter les fichiers au dossier.", "warning");
-    return { written: 0, failed: files.map(f => f.name) };
-  }
-
-  let written = 0;
-  const failed: string[] = [];
-  for (const file of files) {
-    try {
-      const fileHandle = await handle.getFileHandle(file.name, { create: true });
-      const writable = await fileHandle.createWritable();
-      await writable.write(file);
-      await writable.close();
-      written++;
-    } catch {
-      failed.push(file.name);
-    }
-  }
-  return { written, failed };
-}
-
 function unlinkFolder(activityId: string) {
   commitActivityPatch(activityId, (act: any) => {
     act.supporting_docs.folder_link_id = "";
@@ -180,14 +82,125 @@ function unlinkFolder(activityId: string) {
   if (updated) renderSupportingDocsStatus(updated);
 }
 
-export {
-  pickAndLinkFolder,
-  resolveFolderHandle,
-  listFolderEntries,
-  previewSupportingDocFile,
-  downloadSupportingDocFile,
-  downloadFolderAsZip,
-  writeFilesToFolder,
-  unlinkFolder
-};
+export { resolveFolderHandle, listFolderEntries, unlinkFolder };
 export type { SupportingDocEntry };
+
+// --- Pièces justificatives partagées (Supabase Storage) ------------------------------------
+
+/** Téléverse des fichiers et les ajoute aux pièces justificatives de l'activité. */
+async function addSupportingDocs(activityId: string, files: File[]): Promise<{ added: number; failed: string[] }> {
+  const unavailable = attachmentsUnavailableReason();
+  if (unavailable) {
+    showToast(unavailable, "warning");
+    return { added: 0, failed: files.map(f => f.name) };
+  }
+  const uploaded: CloudFile[] = [];
+  const failed: string[] = [];
+  for (const file of files) {
+    try {
+      uploaded.push(await uploadAttachment(activityId, "justificatifs", file));
+    } catch (e) {
+      failed.push(`${file.name} (${attachmentErrorMessage(e)})`);
+    }
+  }
+  if (uploaded.length > 0) {
+    commitActivityPatch(activityId, (act: any) => {
+      act.supporting_docs = act.supporting_docs || {};
+      act.supporting_docs.files = [...(act.supporting_docs.files || []), ...uploaded];
+      if (!act.supporting_docs.linked_at) act.supporting_docs.linked_at = new Date().toISOString().split("T")[0];
+    });
+  }
+  return { added: uploaded.length, failed };
+}
+
+async function removeSupportingDoc(activityId: string, path: string) {
+  const act = getActivityById(activityId);
+  const target = (act?.supporting_docs?.files || []).find((f: CloudFile) => f.path === path);
+  if (!target || !confirm(`Retirer « ${target.name} » ? Le fichier sera supprimé pour toute l'équipe.`)) return;
+  commitActivityPatch(activityId, (a: any) => {
+    a.supporting_docs.files = (a.supporting_docs.files || []).filter((f: CloudFile) => f.path !== path);
+  });
+  void deleteAttachments([target]);
+  showToast("Fichier retiré.", "success");
+  const updated = getActivityById(activityId);
+  if (updated) renderSupportingDocsStatus(updated);
+}
+
+async function previewCloudDoc(cloudFile: CloudFile) {
+  try {
+    await openFilePreviewModal(await downloadAttachment(cloudFile));
+  } catch (e) {
+    showToast("Impossible d'afficher l'aperçu : " + attachmentErrorMessage(e), "error");
+  }
+}
+
+async function downloadCloudDoc(cloudFile: CloudFile) {
+  try {
+    const file = await downloadAttachment(cloudFile);
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    showToast("Impossible d'ouvrir le fichier : " + attachmentErrorMessage(e), "error");
+  }
+}
+
+async function downloadCloudDocsAsZip(zipName: string, cloudFiles: CloudFile[]) {
+  if (cloudFiles.length === 0) return;
+  try {
+    const { default: JSZip } = await import("jszip");
+    const zip = new JSZip();
+    for (const cf of cloudFiles) zip.file(cf.name, await downloadAttachment(cf));
+    const blob = await zip.generateAsync({ type: "blob" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${zipName}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    showToast("Impossible de générer le fichier ZIP : " + attachmentErrorMessage(e), "error");
+  }
+}
+
+/**
+ * Téléverse tout le contenu de l'ancien dossier local lié, puis retire le lien : les fichiers sont
+ * alors accessibles à toute l'équipe. Les sous-dossiers sont aplatis (leur chemin préfixe le nom).
+ */
+async function uploadLegacyFolder(activityId: string): Promise<void> {
+  const linkId = getActivityById(activityId)?.supporting_docs?.folder_link_id;
+  if (!linkId) return;
+  const record = await idbGetSupportingDocsFolder(linkId).catch(() => null);
+  if (!record) {
+    showToast("Ce dossier a été lié sur un autre poste : il doit être téléversé depuis ce poste-là.", "warning", 8000);
+    return;
+  }
+  const resolved = await resolveFolderHandle(linkId);
+  if (!resolved) {
+    showToast("Permission refusée pour lire ce dossier.", "error");
+    return;
+  }
+  const entries = await listFolderEntries(resolved.handle);
+  const files = entries.map(e => (e.relativePath ? new File([e.file], `${e.relativePath.replace(/\//g, "_")}_${e.name}`, { type: e.file.type }) : e.file));
+  showToast(`Téléversement de ${files.length} fichier(s)…`, "info");
+  const result = await addSupportingDocs(activityId, files);
+  if (result.failed.length === 0) {
+    commitActivityPatch(activityId, (a: any) => {
+      a.supporting_docs.folder_link_id = "";
+    });
+    showToast(`${result.added} fichier(s) téléversé(s) : ils sont maintenant accessibles à toute l'équipe.`, "success");
+  } else {
+    showToast(`Échec du téléversement de : ${result.failed.join(", ")}. Le lien vers le dossier est conservé.`, "error", 10000);
+  }
+  const updated = getActivityById(activityId);
+  if (updated) renderSupportingDocsStatus(updated);
+}
+
+export { addSupportingDocs, removeSupportingDoc, previewCloudDoc, downloadCloudDoc, downloadCloudDocsAsZip, uploadLegacyFolder };

@@ -1,45 +1,114 @@
 rules_version = '2';
 
-// Accès réservé aux membres de l'équipe.
+// Règles de sécurité de la base partagée (voir ACTIONS_FIREBASE.md pour le déploiement).
 //
-// Une personne est membre quand un document /members/{uid} existe pour son compte Firebase Auth,
-// avec un champ "role" :
-//   - "full_access"    : lecture et écriture partout (les rôles de src/state/permissions.ts)
-//   - "dashboard_only" : lecture seule
+// L'accès est réservé aux membres de l'équipe : une personne est membre quand le document
+// members/{uid} existe pour son compte, avec un champ « role » :
+//   full_access      lecture et écriture
+//   dashboard_only   lecture seule (l'app n'affiche que le tableau de bord)
+// Ces documents se créent à la main dans la console Firebase. Personne ne peut s'ajouter soi-même :
+// un compte connecté qui n'est pas membre n'a accès à rien.
 //
-// Les documents /members se créent à la main dans la console Firebase (Firestore > members >
-// document dont l'ID est l'UID de l'utilisateur, visible dans Authentication). Aucun client ne peut
-// s'ajouter lui-même : un compte connecté (même anonyme) qui n'est pas membre n'a accès à rien.
+// Collections écrites par l'application (src/services/firebase/cloud-adapter.ts) :
+//   config/settings         configuration commune (salles, départements, tarifs, comptes...)
+//   activities/{id}         une activité par document, avec _meta (auteur, heure, jeton de création)
+//   activityVersions/{id}   historique des versions d'une activité
+//   reconDecisions/{key}    décisions du rapprochement GL
+//   members/{uid}           rôle d'une personne (écrit seulement dans la console)
+//   users/{uid}             préférences d'une personne (thème, favoris, période choisie)
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0;
     }
 
-    function memberDoc() {
-      return /databases/$(database)/documents/members/$(request.auth.uid);
+    function memberRole() {
+      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role;
     }
 
-    function isMember() {
-      return isSignedIn() && exists(memberDoc());
+    // Reading a missing member document fails the rule, which refuses the access.
+    function isTeamMember() {
+      return isSignedIn() && memberRole() in ['full_access', 'dashboard_only'];
     }
 
     function canWrite() {
-      return isMember() && get(memberDoc()).data.role == "full_access";
+      return isSignedIn() && memberRole() == 'full_access';
     }
 
-    // Chacun peut lire sa propre fiche de membre (pour connaître son rôle), mais personne ne
-    // peut la créer ni la modifier depuis l'application.
+    // Who wrote it, stamped by the server: the app sends updatedAt = serverTimestamp().
+    function stampedByCaller(meta) {
+      return meta is map
+        && meta.updatedBy == request.auth.token.email
+        && meta.updatedAt == request.time;
+    }
+
+    // Each person may read their own role; nobody may change one from the app.
     match /members/{uid} {
-      allow read: if isSignedIn() && request.auth.uid == uid;
-      allow write: if false;
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
     }
 
-    // Toutes les autres données de l'application (activités, configuration, rapprochement...).
-    match /{collection}/{document=**} {
-      allow read: if collection != "members" && isMember();
-      allow write: if collection != "members" && canWrite();
+    match /config/settings {
+      allow read: if isTeamMember();
+      allow create, update: if canWrite() && stampedByCaller(request.resource.data._meta);
+      allow delete: if false;
     }
+
+    match /activities/{docId} {
+      allow read: if isTeamMember();
+
+      // A creation carries a token that starts with the creator's uid.
+      allow create: if canWrite()
+        && stampedByCaller(request.resource.data._meta)
+        && request.resource.data._meta.createdBy == request.auth.token.email
+        && request.resource.data._meta.createdToken is string
+        && request.resource.data._meta.createdToken.matches(request.auth.uid + '-.+');
+
+      // The creation token and author never change. Two people creating the same activity number
+      // at the same moment: the second write arrives as an update with another token and is
+      // refused, and that person's app renumbers its activity instead of overwriting the first.
+      // (Documents without _meta, imported by another tool, accept the first token sent.)
+      allow update: if canWrite()
+        && stampedByCaller(request.resource.data._meta)
+        && request.resource.data._meta.createdToken is string
+        && request.resource.data._meta.createdToken
+          == resource.data.get('_meta', {}).get('createdToken', request.resource.data._meta.createdToken)
+        && request.resource.data._meta.get('createdBy', '')
+          == resource.data.get('_meta', {}).get('createdBy', request.resource.data._meta.get('createdBy', ''));
+
+      // Deleting is a team decision (the app first moves activities to its recycle bin).
+      allow delete: if canWrite();
+    }
+
+    match /activityVersions/{versionId} {
+      allow read: if isTeamMember();
+      allow create, update: if canWrite()
+        && request.resource.data.author == request.auth.token.email
+        && request.resource.data.activityId is string;
+      allow delete: if canWrite();
+    }
+
+    match /reconDecisions/{key} {
+      allow read: if isTeamMember();
+      allow create, update: if canWrite()
+        && request.resource.data.author == request.auth.token.email
+        && request.resource.data.key is string;
+      allow delete: if canWrite();
+    }
+
+    // Each person reads and writes only their own preferences.
+    match /users/{uid} {
+      allow read, delete: if isTeamMember() && request.auth.uid == uid;
+      allow create, update: if isTeamMember()
+        && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email;
+    }
+
+    // Everything else is refused (no rule = no access).
   }
 }

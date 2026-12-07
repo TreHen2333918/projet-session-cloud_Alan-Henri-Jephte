@@ -1,109 +1,441 @@
 @use "mixins" as *;
 
-/* Login / access screens (src/components/auth/AuthGate.tsx) */
-.auth-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
+/* Screens shown before the application (sign-in, loading, error). Only the app's tokens
+   (styles/_variables.scss) are used, so both themes work without extra rules. */
+
+.auth-screen {
+  height: 100%;
+  overflow-y: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   background-color: var(--bg-main);
 }
 
-.auth-card {
-  @include card-surface;
-  width: 100%;
-  max-width: 400px;
-  padding: 32px 28px;
-  display: flex;
-  flex-direction: column;
-}
-
+/* Brand panel: a compact band on phones, the sidebar's column on wide screens. */
 .auth-brand {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.75rem;
   align-items: center;
-  gap: 10px;
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: var(--text-secondary);
-  margin-bottom: 24px;
+  padding: max(1rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) 1rem
+    max(1.25rem, env(safe-area-inset-left));
+  background-color: var(--bg-sidebar);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--sidebar-border);
 }
 
-.auth-logo {
-  width: 32px;
-  height: 32px;
+.auth-brand-logo {
+  grid-row: span 2;
+  width: 2.5rem;
+  height: 2.5rem;
   object-fit: contain;
 }
 
-.auth-title {
-  font-size: 1.4rem;
+.auth-brand-name {
+  font-size: 1rem;
   font-weight: 400;
-  color: var(--text-primary);
-  margin: 0 0 20px;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  min-width: 0;
 }
 
-.auth-text {
-  font-size: 0.92rem;
+.auth-brand-org {
+  font-size: 0.875rem;
+  color: var(--sidebar-text-muted);
+}
+
+.auth-brand-lede {
+  display: none;
+}
+
+.auth-main {
+  display: grid;
+  place-items: start center;
+  padding: 2rem max(1.25rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom))
+    max(1.25rem, env(safe-area-inset-left));
+}
+
+.auth-panel {
+  width: min(100%, 26rem);
+}
+
+/* Form */
+.auth-title {
+  font-size: 1.625rem;
+  font-weight: 300;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.auth-intro {
+  margin-top: 0.5rem;
   line-height: 1.5;
   color: var(--text-secondary);
-  margin: 0 0 20px;
 }
 
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  margin-top: 1.5rem;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+
+  label {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--text-primary);
+  }
+
+  input {
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    font: inherit;
+    font-size: 1rem; /* 16px: iOS does not zoom into the field */
+    color: var(--text-primary);
+    background-color: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    transition: border-color var(--dur-micro) var(--ease-out);
+
+    &:hover {
+      border-color: var(--text-muted);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+      border-color: var(--focus-ring);
+    }
+
+    &[aria-invalid="true"] {
+      border-color: var(--danger);
+    }
+  }
+}
+
+.auth-field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.auth-password {
+  position: relative;
+
+  input {
+    padding-right: 6rem;
+  }
+}
+
+.auth-reveal {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  padding: 0 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--link);
+  background: none;
+  border: none;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+/* Text buttons. The padding/negative margin pair widens the hit area without moving the layout. */
+.auth-link {
+  padding: 0.5rem 0.25rem;
+  margin: -0.5rem -0.25rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--link);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 0;
+  }
+}
+
+.auth-check {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin-block: -0.375rem;
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  input {
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    accent-color: var(--action-bg);
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+}
+
+/* Messages. The error paragraph stays in the page (an ARIA live region must exist before its
+   text arrives); empty, it takes no room: the negative margin cancels the form's gap. */
 .auth-message {
-  font-size: 0.85rem;
-  line-height: 1.4;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  margin: 0 0 16px;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  border-radius: var(--radius-sm);
+
+  &:empty {
+    padding: 0;
+    margin-top: -1.125rem;
+  }
 }
 
-.auth-error {
-  background-color: var(--danger-light);
+.auth-title + .auth-message {
+  margin-top: 1rem;
+}
+
+.auth-message-error {
   color: var(--danger-text);
+  background-color: var(--danger-light);
 }
 
-.auth-info {
-  background-color: var(--success-light);
+.auth-message-success {
   color: var(--success-text);
+  background-color: var(--success-light);
+}
+
+/* Buttons */
+.auth-submit,
+.auth-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 1.25rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    opacity var(--dur-micro) var(--ease-out);
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+
+  &[aria-busy="true"] {
+    cursor: progress;
+    opacity: 1;
+  }
 }
 
 .auth-submit {
-  width: 100%;
-  justify-content: center;
-  min-height: 44px;
+  margin-top: 0.25rem;
+  color: var(--on-action);
+  background-color: var(--action-bg);
+  border: 1px solid transparent;
+
+  &:hover:not(:disabled) {
+    background-color: var(--action-bg-hover);
+  }
 }
 
-.auth-link {
-  display: block;
-  margin: 12px auto 0;
-  padding: 8px;
-  background: none;
-  border: none;
-  font: inherit;
-  font-size: 0.85rem;
-  color: var(--primary-hover);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.auth-secondary {
+  color: var(--text-primary);
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-color);
+
+  &:hover {
+    background-color: var(--border-color);
+  }
 }
 
-.auth-link:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
 }
 
-.auth-loading {
+.auth-back {
+  align-self: center;
+}
+
+.auth-spinner {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: spin 0.7s linear infinite;
+}
+
+.auth-spinner-large {
+  width: 2rem;
+  height: 2rem;
+  border-width: 3px;
+  color: var(--action-bg);
+}
+
+.auth-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 2rem;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+/* Footer notes */
+.auth-help {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.auth-privacy {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
   color: var(--text-muted);
-  font-size: 0.92rem;
 }
 
-/* Signed-in user + sign out, in the sidebar footer */
-.sidebar-user {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  padding: 4px 4px 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.auth-dev {
+  margin: 1rem 0 0;
+  padding: 0.5rem 0;
+  font-size: 0.8125rem;
+}
+
+/* Tablet and up: the form sits on a card in the middle of the paper side. */
+@media (min-width: 40rem) {
+  .auth-main {
+    place-items: center;
+    padding: 3rem 2rem;
+  }
+
+  .auth-panel {
+    @include card-surface;
+    padding: 2.5rem 2.25rem;
+  }
+}
+
+/* Wide screens: the brand band becomes a column, header on top and lede at the foot,
+   like the sidebar it turns into. The column is capped so wide monitors only widen the paper. */
+@media (min-width: 60rem) {
+  .auth-screen {
+    grid-template-rows: none;
+    grid-template-columns: clamp(20rem, 34%, 28rem) minmax(0, 1fr);
+  }
+
+  .auth-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 2.5rem;
+    border-bottom: none;
+    border-inline-end: 1px solid var(--sidebar-border);
+  }
+
+  .auth-brand-logo {
+    width: 3.5rem;
+    height: 3.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .auth-brand-name {
+    font-size: 1.75rem;
+    font-weight: 300;
+    letter-spacing: -0.02em;
+  }
+
+  .auth-brand-org {
+    font-size: 1rem;
+  }
+
+  .auth-brand-lede {
+    display: block;
+    margin-top: auto;
+    max-width: 30ch;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--sidebar-text-muted);
+  }
+}
+
+/* Touch screens: 48px controls. */
+@media (pointer: coarse) {
+  .auth-field input {
+    height: 3rem;
+  }
+
+  .auth-submit,
+  .auth-secondary {
+    min-height: 3rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-field input,
+  .auth-submit,
+  .auth-secondary {
+    transition: none;
+  }
+
+  /* A still ring; the button text and the status line already say what is happening. */
+  .auth-spinner {
+    animation: none;
+  }
 }

@@ -56,40 +56,6 @@ async function loadReconDecisions(): Promise<boolean> {
   }
 }
 
-// Shares a decision change with the team (services/cloud-sync.ts registers "send to Firestore"
-// once the team sync has started). Registered rather than imported, like state.ts's
-// setAfterSaveHook, so this module and its tests don't pull in the Firestore SDK.
-type ReconDecisionHook = (key: string, decision: any | null) => void;
-let decisionHook: ReconDecisionHook | null = null;
-function setReconDecisionHook(hook: ReconDecisionHook | null): void {
-  decisionHook = hook;
-}
-
-function shareDecision(key: string, decision: any | null) {
-  try {
-    decisionHook?.(key, decision);
-  } catch (e) {
-    logError("reconciliation", "partage d'une décision de rapprochement", e);
-  }
-}
-
-// Applies a decision received from a teammate (null = they cleared it): updates memory and this
-// browser's IndexedDB copy, without sending it back. Returns whether anything changed, so the
-// caller knows to re-run the reconciliation and re-render.
-function applyRemoteReconDecision(key: string, decision: any | null): boolean {
-  const current = reconciliationState.decisions[key];
-  if (!decision) {
-    if (!current) return false;
-    delete reconciliationState.decisions[key];
-    deleteReconDecisionFromDb(key).catch(e => logError("reconciliation", "copie locale d'une décision supprimée", e));
-    return true;
-  }
-  if (current && current.status === decision.status && (current.note || "") === (decision.note || "")) return false;
-  reconciliationState.decisions[key] = decision;
-  saveReconDecisionToDb(decision).catch(e => logError("reconciliation", "copie locale d'une décision reçue", e));
-  return true;
-}
-
 // Marks (or clears, when status is "") a reconciliation line as manually validated/ignored.
 // Doesn't re-render anything itself (that's the caller's job — js/reconciliation-view.tsx calls
 // reconcileLedger() + its own re-render after awaiting this) to keep this file DOM-free.
@@ -100,7 +66,6 @@ async function setReconDecision(key: string, status: string, note = ""): Promise
   if (!key) return true;
   if (!status) {
     delete reconciliationState.decisions[key];
-    shareDecision(key, null);
     try {
       await deleteReconDecisionFromDb(key);
       return true;
@@ -111,7 +76,6 @@ async function setReconDecision(key: string, status: string, note = ""): Promise
   } else {
     const decision = { key, status, note, timestamp: new Date().toISOString() };
     reconciliationState.decisions[key] = decision;
-    shareDecision(key, decision);
     try {
       await saveReconDecisionToDb(decision);
       return true;
@@ -542,8 +506,6 @@ export {
   reconciliationState,
   loadReconDecisions,
   setReconDecision,
-  setReconDecisionHook,
-  applyRemoteReconDecision,
   cleanRef,
   extractRefFromNom,
   canonicalRefKey,

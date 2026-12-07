@@ -21,7 +21,13 @@ export const COLUMN_OPTIONS: { key: keyof ExcelExportOptions["columns"]; label: 
   { key: "manager_company", label: "Entreprise du client" },
   { key: "manager_contact_info", label: "Courriel & Tél. du client" },
   { key: "description", label: "Description complète" },
-  { key: "notes", label: "Notes internes" }
+  { key: "notes", label: "Notes internes" },
+  { key: "client_category", label: "Catégorie de client (grille tarifaire)" },
+  { key: "month", label: "Mois (AAAA-MM)" },
+  { key: "times", label: "Heures de début et de fin" },
+  { key: "hours", label: "Heures réservées" },
+  { key: "moment", label: "Jour ou soir" },
+  { key: "billing_status", label: "Facturation (facturée, à facturer, sans frais)" }
 ];
 
 /**
@@ -109,6 +115,14 @@ export function ExcelExportColumnsTab({
           <label className="excel-chk-item">
             <input type="checkbox" checked={sheets.includeSummarySheet} onChange={e => onPatchSheets({ includeSummarySheet: e.target.checked })} />
             Inclure l'onglet "SOMMAIRE SYNTHÉTIQUE"
+          </label>
+          <label className="excel-chk-item">
+            <input type="checkbox" checked={!!sheets.includeMonthlySheet} onChange={e => onPatchSheets({ includeMonthlySheet: e.target.checked })} />
+            Inclure l'onglet "PAR MOIS" (activités, heures et revenus regroupés par mois)
+          </label>
+          <label className="excel-chk-item">
+            <input type="checkbox" checked={!!sheets.includeCategorySheet} onChange={e => onPatchSheets({ includeCategorySheet: e.target.checked })} />
+            Inclure l'onglet "PAR CATÉGORIE" (catégories de clients)
           </label>
         </div>
       </div>
