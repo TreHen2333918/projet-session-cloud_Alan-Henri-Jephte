@@ -20,7 +20,7 @@ export function HelpIndicatorButton({ onMouseEnter, onMouseLeave }: { onMouseEnt
         alignItems: "center",
         justifyContent: "center",
         fontSize: "0.7rem",
-        fontWeight: "bold",
+        fontWeight: 500,
         cursor: "help",
         padding: 0,
         marginLeft: 6,

@@ -66,3 +66,18 @@ export function getQuarter(dateStr: string): string | null {
   if (month >= 0 && month <= 2) return "T3 (Jan-Mar)";
   return "T4 (Apr-Jun)";
 }
+
+// Whether an activity falls in the selected fiscal year + quarters, as the activity log filters it:
+// by date_start, else by its earliest reservation slot date; an activity with no date at all is
+// always shown (so a fresh draft never disappears from the list).
+export function isActivityInPeriod(act: any, selectedYear: string, selectedQuarters: number[]): boolean {
+  const dateStr =
+    act.date_start ||
+    (act.reservations || [])
+      .flatMap((r: any) => (r.slots || []).map((s: any) => s.date))
+      .filter(Boolean)
+      .sort()[0];
+  if (!dateStr) return true;
+  const q = getQuarterNumber(dateStr);
+  return getFiscalYear(dateStr) === selectedYear && q !== null && (selectedQuarters || []).includes(q);
+}

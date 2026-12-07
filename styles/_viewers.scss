@@ -82,7 +82,7 @@
 .pdf-preview-permission h3 {
   margin: 16px 0 8px;
   font-size: 1.1rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .pdf-preview-permission p {
@@ -130,7 +130,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
+  font-weight: 400;
   font-size: 0.9rem;
   color: var(--text-primary);
   max-width: 70%;
@@ -176,7 +176,7 @@
 
 .pdf-page-indicator {
   font-size: 0.82rem;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-muted);
   min-width: 85px;
   text-align: center;
@@ -185,7 +185,7 @@
 
 .pdf-zoom-indicator {
   font-size: 0.82rem;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-muted);
   min-width: 45px;
   text-align: center;
@@ -285,7 +285,7 @@
 .xlsx-sheet-tab {
   padding: 4px 10px;
   font-size: 0.8rem;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-muted);
   background-color: var(--bg-main);
   border: 1px solid var(--border-color);
@@ -413,7 +413,7 @@
 }
 
 .eml-preview-header-label {
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text-muted);
   min-width: 50px;
 }

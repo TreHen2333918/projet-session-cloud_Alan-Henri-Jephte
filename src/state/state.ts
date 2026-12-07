@@ -14,7 +14,7 @@ import {
   migrateServicesConfig,
   migrateActivities
 } from "./migrations.ts";
-import { getAppStateFromDb, saveAppStateToDb, saveSafetyBackupToDb, clearAllActivityVersionsFromDb, isCloudMode } from "./db.ts";
+import { getAppStateFromDb, getLocalAppStateFromDb, saveAppStateToDb, saveSafetyBackupToDb, clearAllActivityVersionsFromDb, isCloudMode } from "./db.ts";
 import { activitiesState } from "../activities-dom/activities-table-state.ts";
 import { mergeRemoteActivities, nextSequentialId, stableStringify, type RemoteActivityChange, type ActivityLike } from "./cloud-sync-core.ts";
 
@@ -104,11 +104,29 @@ function recordActivityView(id: string) {
   localStorage.setItem(RECENT_ACTIVITIES_KEY, JSON.stringify(ids.slice(0, RECENT_ACTIVITIES_MAX)));
 }
 
+/**
+ * What to do when the team's shared database turns out to be empty (first use):
+ * - "ask": write nothing and throw EmptyCloudDatabaseError, so the user chooses;
+ * - "copy": make the data kept in this browser the team's data;
+ * - "seed": start from the default configuration.
+ */
+type EmptyCloudChoice = "ask" | "copy" | "seed";
+
+class EmptyCloudDatabaseError extends Error {
+  /** Activities kept in this browser, that could be copied for the team. */
+  readonly localActivityCount: number;
+  constructor(localActivityCount: number) {
+    super("La base de données de l'équipe est vide.");
+    this.name = "EmptyCloudDatabaseError";
+    this.localActivityCount = localActivityCount;
+  }
+}
+
 // Load DB from IndexedDB (with transparent migration from localStorage), or from Firestore once a
 // signed-in session has installed the cloud adapter (see db.ts / components/auth/AuthGate.tsx).
-async function loadDatabase(): Promise<void> {
+async function loadDatabase({ emptyCloud = "seed" }: { emptyCloud?: EmptyCloudChoice } = {}): Promise<void> {
   if (isCloudMode()) {
-    await loadCloudDatabase();
+    await loadCloudDatabase(emptyCloud);
     return;
   }
   try {
@@ -221,10 +239,22 @@ async function applyLoadedData(dbData: any): Promise<void> {
 // answered by seeding defaults: the data exists on the server, it just couldn't be reached (or
 // the account isn't allowed to read it), and writing defaults over it would destroy the team's
 // data. The error propagates to AuthGate, which shows it with a retry button.
-async function loadCloudDatabase(): Promise<void> {
+async function loadCloudDatabase(emptyCloud: EmptyCloudChoice): Promise<void> {
   const dbData = await getAppStateFromDb();
   if (!dbData) {
-    // The server confirmed there is no data yet: first use of the shared database.
+    // The server confirmed there is no data yet: first use of the shared database. Never filled
+    // without the user's say: the first person to sign in may not be the one with the real data.
+    if (emptyCloud === "ask") {
+      const local = await getLocalAppStateFromDb().catch(() => null);
+      throw new EmptyCloudDatabaseError(sanitizeActivitiesList(local?.activities).filter((a: any) => !a.deleted).length);
+    }
+    if (emptyCloud === "copy") {
+      const local = await getLocalAppStateFromDb();
+      if (!local) throw new Error("Aucune donnée à copier dans ce navigateur.");
+      await applyLoadedData(local);
+      if (!(await saveDatabase())) throw new Error("La copie des données vers le serveur a échoué.");
+      return;
+    }
     await seedDatabase();
     cloudDatabaseWasEmpty = true;
     return;
@@ -485,8 +515,9 @@ async function saveDatabaseOrRollback(
   return saved;
 }
 
-export type { AppState };
+export type { AppState, EmptyCloudChoice };
 export {
+  EmptyCloudDatabaseError,
   DEFAULT_CONFIG,
   TECHNICAL_SERVICES,
   BAR_DRINK_TYPES,

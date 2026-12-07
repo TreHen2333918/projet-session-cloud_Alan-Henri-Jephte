@@ -29,7 +29,7 @@ export function PricingGridClientTypesStep({
       style={{ position: "relative", padding: 14, border: "1px solid var(--border-color)", borderRadius: "var(--radius-md)", background: "var(--bg-card)" }}
     >
       <div className="distribution-header" style={{ marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span className="field-label" style={{ fontSize: "0.85rem", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
+        <span className="field-label" style={{ fontSize: "0.85rem", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
           <span
             style={{
               background: "var(--primary-light)",
@@ -41,7 +41,7 @@ export function PricingGridClientTypesStep({
               alignItems: "center",
               justifyContent: "center",
               fontSize: "0.75rem",
-              fontWeight: "bold"
+              fontWeight: 500
             }}
           >
             2

@@ -97,7 +97,7 @@ export const App: React.FC = () => {
   // Guards against the persisted/restored view (localStorage, a search/quick-access jump, a
   // keyboard shortcut) being one the current role can't see — falls back to the dashboard rather
   // than rendering nothing. Doesn't touch currentView/view-state.ts itself, just what gets
-  // rendered/highlighted, so nothing here changes today while every role is "full_access".
+  // rendered/highlighted.
   const effectiveView = canAccessView(currentView, getCurrentUserRole()) ? currentView : "dashboard";
   const settingsCommand = useSettingsCommand();
   const calendarCommand = useCalendarCommand();
@@ -153,12 +153,23 @@ export const App: React.FC = () => {
     initActivitiesSort();
   }, []);
 
+  // The scrolling containers outlive the views: without this, leaving a scrolled dashboard for
+  // Activités (whose container can't be scrolled back by hand) shows an empty page.
+  React.useLayoutEffect(() => {
+    document.querySelectorAll(".main-content, .view-container").forEach(el => {
+      el.scrollTop = 0;
+    });
+  }, [effectiveView]);
+
   useEffect(() => {
+    // Read-only accounts can't open the backup page the reminders point to.
+    if (!canAccessView("backup")) return;
     checkBackupReminder();
     initAutoBackup();
   }, [currentView]);
 
   useEffect(() => {
+    if (!canAccessView("activities")) return;
     const activityId = new URLSearchParams(window.location.search).get("activity");
     // setCurrentView, not handleSelectView: the menu is closed on first render anyway.
     if (activityId && getActivities().some(a => a.id === activityId && !a.deleted)) {

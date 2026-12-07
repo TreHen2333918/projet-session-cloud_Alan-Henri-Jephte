@@ -28,10 +28,11 @@ ligne, **elles ont expiré le 17 novembre 2026. Firestore refuse alors toute lec
       sans authentification. Elle doit être acceptée pour un utilisateur connecté par courriel et
       mot de passe.
 
-Les règles prévoient un seul rôle :
+Les règles prévoient deux rôles, inscrits dans la collection `members` (section 3) :
 
-- Toute personne connectée avec un compte courriel et mot de passe du projet lit et modifie les
-  données de l'équipe.
+- `full_access` : lecture et écriture des données de l'équipe.
+- `dashboard_only` : lecture seule, l'app n'affiche que le tableau de bord.
+- Un compte connecté qui n'est pas membre n'a accès à rien.
 - Chaque écriture porte le courriel de son auteur et l'heure du serveur.
 - Seul leur propriétaire peut lire ses préférences (`users/{uid}`).
 - Tout le reste est refusé.
@@ -51,9 +52,9 @@ index automatiques suffisent. Le seul réglage désactive l'indexation de l'inst
 - [ ] **Obligatoire : désactiver l'inscription publique.** Dans Authentication > Paramètres > Actions
       des utilisateurs, décocher « Activer la création (inscription) ». La clé Web du projet est
       publique, car toute app Firebase l'inclut dans son JavaScript. Tant que l'inscription reste
-      ouverte, n'importe qui peut se créer un compte par l'API. Avec un seul rôle, ce compte lirait
-      toutes les données, coordonnées des clients comprises. Si l'option n'apparaît pas, activer la
-      liste blanche de la section 3, qui ferme la même faille du côté des données.
+      ouverte, n'importe qui peut se créer un compte par l'API. Sans la section 3, ce compte lirait
+      toutes les données, coordonnées des clients comprises. Si l'option n'apparaît pas, la
+      liste de membres de la section 3 ferme la même faille du côté des données.
 - [ ] Dans Authentication > Paramètres > Domaines autorisés, vérifier la présence de
       `projet-final-cloud.web.app`, `projet-final-cloud.firebaseapp.com` et `localhost` (ce dernier
       sert au développement). Ajouter tout domaine personnalisé.
@@ -68,8 +69,8 @@ index automatiques suffisent. Le seul réglage désactive l'indexation de l'inst
 - [ ] Dans Authentication > Utilisateurs > Ajouter un utilisateur, créer un compte par personne, avec
       son courriel et un mot de passe temporaire. Transmettre ce mot de passe par un autre canal que
       le courriel. La personne en choisit ensuite un nouveau avec « Mot de passe oublié ».
-- [ ] Quand une personne quitte l'équipe, désactiver ou supprimer son compte. Si la section 3 est en
-      place, retirer aussi son courriel de `team`.
+- [ ] Quand une personne quitte l'équipe, désactiver ou supprimer son compte. Supprimer aussi son
+      document de `members`, et sa ligne dans Supabase.
 
 L'app ne propose pas d'inscription et ne gère pas les comptes. Tout se fait dans la console.
 
@@ -104,21 +105,18 @@ Supabase est configuré, ajouter cette revendication.
 - [ ] Relancer ce script après la création de nouveaux comptes. La revendication s'applique à la
       connexion suivante de chaque personne (ou au plus tard une heure après).
 
-## 3. Facultatif, recommandé : liste blanche `team`
+## 3. Obligatoire : inscrire les membres
 
-Cette liste limite l'accès aux courriels inscrits dans une collection, même si un compte est créé
-par un autre moyen.
+Sans cette étape, **personne n'entre dans l'app** : chaque compte voit « Accès non autorisé ».
 
-- [ ] Dans Firestore, créer la collection `team`, avec un document par personne. L'**identifiant du
-      document est le courriel exact du compte**, en minuscules. Le contenu est libre (par exemple
-      un champ `nom`).
-- [ ] Dans `firestore.rules`, la fonction `isTeamMember()` contient une ligne en commentaire :
-      `&& exists(/databases/$(database)/documents/team/$(request.auth.token.email))`. L'ajouter juste
-      avant le point-virgule du `return`, puis lancer `firebase deploy --only firestore:rules`.
-- [ ] Se connecter avec un compte absent de `team` et vérifier que le message d'accès refusé
-      s'affiche.
+- [ ] Dans Authentication > Utilisateurs, copier l'**UID** de la personne.
+- [ ] Dans Firestore, créer la collection `members`, avec un document par personne. L'**identifiant du
+      document est l'UID**. Y mettre un champ `role` (chaîne) : `full_access` ou `dashboard_only`.
+- [ ] Se connecter avec un compte absent de `members` et vérifier que « Accès non autorisé » s'affiche.
+- [ ] Reporter la même liste dans Supabase pour les pièces jointes (voir
+      [ACTIONS_SUPABASE.md](ACTIONS_SUPABASE.md), section 3).
 
-Aucune règle n'ouvre la collection `team` à l'app. Elle se gère uniquement dans la console.
+Personne ne peut modifier `members` depuis l'app. La collection se gère uniquement dans la console.
 
 ## 4. Restreindre la clé API
 

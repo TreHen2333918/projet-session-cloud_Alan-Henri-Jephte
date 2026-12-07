@@ -4,6 +4,7 @@ import { QuickAccess } from "./QuickAccess.tsx";
 import { PeriodSelector } from "./PeriodSelector.tsx";
 import { NAV_ITEMS } from "./Sidebar.tsx";
 import { SyncStatusPill } from "./SyncStatusPill.tsx";
+import { canAccessView } from "../../state/permissions.ts";
 
 interface HeaderProps {
   currentView: string;
@@ -14,6 +15,8 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView, navOpen = false, onToggleNav }) => {
+  // Search, quick access and the action buttons all lead to activities.
+  const canOpenActivities = canAccessView("activities");
   const currentLabel = React.useMemo(() => {
     const item = NAV_ITEMS.find(n => n.id === currentView);
     return item ? item.label : "Application";
@@ -42,15 +45,15 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView, navOp
         </div>
         <div className="top-bar-actions" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           <SyncStatusPill />
-          <GlobalSearch onSelectView={onSelectView} />
-          <QuickAccess onSelectView={onSelectView} />
+          {canOpenActivities && <GlobalSearch onSelectView={onSelectView} />}
+          {canOpenActivities && <QuickAccess onSelectView={onSelectView} />}
         </div>
       </div>
 
       {/* Row 2: Period Selector on Left, Quick Action Buttons on Right */}
       <div className="top-bar-row" style={{ marginTop: "4px" }}>
         <PeriodSelector />
-        <div className="top-bar-actions" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        {canOpenActivities && <div className="top-bar-actions" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <button
             type="button"
             className="btn btn-secondary btn-compact"
@@ -81,7 +84,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, onSelectView, navOp
           >
             + Nouvelle Activité
           </button>
-        </div>
+        </div>}
       </div>
     </header>
   );

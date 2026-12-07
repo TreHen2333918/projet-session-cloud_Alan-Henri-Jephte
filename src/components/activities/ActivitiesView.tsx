@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useAppState, saveDatabase, getFavorites, setFavorites } from "../../state/state.ts";
 import { getActivityById } from "../../state/activities-repository.ts";
-import { getFiscalYear, getQuarterNumber } from "../../state/date-helpers.ts";
+import { isActivityInPeriod } from "../../state/date-helpers.ts";
 import { getActivityReferences, getRoomsTariffTotal, getReservationRoomAbbreviation, showToast } from "../../utils/utils.ts";
 import { reconciliationState, reconcileLedger } from "../../services/reconciliation.ts";
 import { openActivityDrawer } from "../../activities-dom/financials.ts";
@@ -128,31 +128,8 @@ export const ActivitiesView: React.FC = () => {
       const matchesStatus =
         selectedStatuses.length === 0 || selectedStatuses.includes(act.state);
 
-      // Period filter
-      let matchesPeriod = false;
-      if (!act.date_start) {
-        const firstSlotDate = (act.reservations || [])
-          .flatMap((r: any) => (r.slots || []).map((s: any) => s.date))
-          .filter(Boolean)
-          .sort()[0];
-        if (!firstSlotDate) {
-          matchesPeriod = true;
-        } else {
-          const fy = getFiscalYear(firstSlotDate);
-          const q = getQuarterNumber(firstSlotDate);
-          matchesPeriod =
-            fy === selectedYear &&
-            q !== null &&
-            (selectedQuarters || []).includes(q);
-        }
-      } else {
-        const fy = getFiscalYear(act.date_start);
-        const q = getQuarterNumber(act.date_start);
-        matchesPeriod =
-          fy === selectedYear &&
-          q !== null &&
-          (selectedQuarters || []).includes(q);
-      }
+      // Period filter (shared with the dashboard's "À traiter" counts)
+      const matchesPeriod = isActivityInPeriod(act, selectedYear, selectedQuarters);
 
       return matchesSearch && matchesSalle && matchesClientType && matchesStatus && matchesPeriod;
     });

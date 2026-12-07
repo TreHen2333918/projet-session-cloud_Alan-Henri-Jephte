@@ -50,7 +50,7 @@
 .search-input:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+  box-shadow: 0 0 0 3px rgba(83, 58, 253, 0.15);
 }
 
 .search-icon {
@@ -114,7 +114,7 @@
   border-color: var(--primary);
   background-color: var(--primary-light);
   color: var(--primary);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .btn-reset-filters {
@@ -124,7 +124,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 600;
+  font-weight: 400;
   transition: var(--transition-smooth);
 }
 
@@ -285,7 +285,7 @@ th {
   background-color: var(--bg-main);
   padding: 16px 24px;
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 400;
   text-transform: uppercase;
   color: var(--text-secondary);
   letter-spacing: 0.05em;
@@ -312,7 +312,7 @@ tr:hover td {
   padding: 4px 10px;
   border-radius: var(--radius-full);
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 400;
   display: inline-flex;
   align-items: center;
   gap: 6px;

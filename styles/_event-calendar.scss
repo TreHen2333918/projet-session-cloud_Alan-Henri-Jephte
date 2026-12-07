@@ -28,7 +28,7 @@
   border: none;
   padding: 5px 12px;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -45,7 +45,7 @@
 }
 
 .event-calendar-month-label {
-  font-weight: 700;
+  font-weight: 400;
   font-size: 1.05rem;
   min-width: 180px;
   text-align: center;
@@ -94,13 +94,13 @@
 
 .event-calendar-room-filter-label {
   flex-shrink: 0;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text-secondary);
 }
 
 .event-calendar-room-summary {
   min-width: 0;
-  font-weight: 700;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -148,7 +148,7 @@
   color: var(--text-secondary);
   font: inherit;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -201,7 +201,7 @@
   color: var(--text-primary);
   font: inherit;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 400;
   cursor: pointer;
 
   &:hover:not(:disabled) {
@@ -232,7 +232,7 @@
 }
 
 .event-calendar-day-header {
-  font-weight: 700;
+  font-weight: 400;
   font-size: 0.75rem;
   color: var(--text-muted);
   text-align: center;
@@ -312,7 +312,7 @@
   flex-shrink: 0;
   width: 7.5rem;
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
@@ -324,7 +324,7 @@
 }
 
 .event-calendar-day-item-name {
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text-primary);
 }
 
@@ -352,7 +352,7 @@
 
 .event-calendar-list-date {
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text-secondary);
 
   &.today {
@@ -371,7 +371,7 @@
   color: var(--link);
   font: inherit;
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 400;
   cursor: pointer;
 
   &:hover {
@@ -396,7 +396,7 @@
   background: none;
   font: inherit;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--text-secondary);
   text-align: center;
 }
@@ -433,7 +433,7 @@ button.event-calendar-cell-daynum {
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 400;
 
   &:focus-visible {
     outline: 2px solid var(--focus-ring);
@@ -443,7 +443,7 @@ button.event-calendar-cell-daynum {
 
 .event-calendar-event-time {
   margin-right: 4px;
-  font-weight: 700;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
@@ -513,7 +513,7 @@ button.event-calendar-cell-daynum {
 }
 
 .event-calendar-hover-preview-title {
-  font-weight: 700;
+  font-weight: 400;
   margin-bottom: 4px;
   color: var(--text-primary);
 }

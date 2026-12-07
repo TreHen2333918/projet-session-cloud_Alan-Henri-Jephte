@@ -146,7 +146,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onSelectView }) => {
                     className="quick-access-section-label"
                     style={{
                       fontSize: "0.7rem",
-                      fontWeight: 700,
+                      fontWeight: 500,
                       textTransform: "uppercase",
                       letterSpacing: "0.03em",
                       color: "var(--text-muted)",
@@ -189,7 +189,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onSelectView }) => {
                     className="quick-access-section-label"
                     style={{
                       fontSize: "0.7rem",
-                      fontWeight: 700,
+                      fontWeight: 500,
                       textTransform: "uppercase",
                       letterSpacing: "0.03em",
                       color: "var(--text-muted)",
@@ -231,7 +231,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onSelectView }) => {
                     className="quick-access-section-label"
                     style={{
                       fontSize: "0.7rem",
-                      fontWeight: 700,
+                      fontWeight: 500,
                       textTransform: "uppercase",
                       letterSpacing: "0.03em",
                       color: "var(--text-muted)",

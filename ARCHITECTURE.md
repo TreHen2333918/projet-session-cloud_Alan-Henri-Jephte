@@ -79,9 +79,10 @@ Le modèle « un seul objet `appState` » n'a pas changé. Seule la persistance 
   passe par [LoginScreen.tsx](src/components/auth/LoginScreen.tsx), avec un
   courriel et un mot de passe et sans inscription ;
   [auth.ts](src/services/firebase/auth.ts) gère la connexion, la
-  réinitialisation et la déconnexion, qui vide le cache local. Il y a un seul
-  rôle : [permissions.ts](src/state/permissions.ts) donne toujours
-  `full_access`.
+  réinitialisation et la déconnexion, qui vide le cache local. Le
+  rôle vient de `members/{uid}` ([members.ts](src/services/firebase/members.ts),
+  [permissions.ts](src/state/permissions.ts)) : `full_access`, ou
+  `dashboard_only` en lecture seule. Un compte sans ce document n'entre pas.
 - **Persistance** : une fois la personne connectée, AuthGate installe un
   `CloudAdapter` dans [db.ts](src/state/db.ts) (`setCloudAdapter`). À partir de
   là, `getAppStateFromDb` / `saveAppStateToDb`, l'historique de versions et
@@ -147,12 +148,8 @@ Le modèle « un seul objet `appState` » n'a pas changé. Seule la persistance 
   testé. Il calcule les heures par créneau, le jour ou le soir, les statuts de
   facturation, la catégorie de client, les filtres et les regroupements.
   L'affichage est dans [dashboard-view.tsx](src/components/dashboard-view.tsx)
-  (filtres, barres segmentées, barres horizontales avec vue en tableau, sans
-  Chart.js), et ses styles dans
-  [styles/_dashboard-insights.scss](styles/_dashboard-insights.scss). Les
-  couleurs des graphiques sont les variables `--chart-*` de
-  [styles/_variables.scss](styles/_variables.scss), vérifiées en thème clair
-  et sombre.
+  (filtres, chiffres clés, graphiques Chart.js, tableaux), et ses styles dans
+  [styles/_dashboard-insights.scss](styles/_dashboard-insights.scss).
 - **Exports** : [excel-export.ts](src/services/excel-export.ts) réutilise
   `activityFigures()` du tableau de bord pour les nouvelles colonnes et les
   feuilles « PAR MOIS » et « PAR CATÉGORIE ». Les deux affichent donc les

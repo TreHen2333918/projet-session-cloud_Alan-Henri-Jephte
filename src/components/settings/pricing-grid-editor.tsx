@@ -108,7 +108,7 @@ export function PricingGridEditor({
         className="distribution-header"
         style={{ marginBottom: 12, display: "flex", justifyContent: "space-between", alignItems: "center" }}
       >
-        <span className="field-label" style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--text-primary)" }}>
+        <span className="field-label" style={{ fontWeight: 500, fontSize: "0.95rem", color: "var(--text-primary)" }}>
           ⚙️ Configuration des Tarifs
         </span>
         <div style={{ display: "flex", gap: 8 }}>
@@ -165,7 +165,7 @@ export function PricingGridEditor({
       >
         <label
           htmlFor="room-grid-effective-date"
-          style={{ fontWeight: 600, fontSize: "0.8rem", display: "flex", alignItems: "center", marginBottom: 6 }}
+          style={{ fontWeight: 500, fontSize: "0.8rem", display: "flex", alignItems: "center", marginBottom: 6 }}
         >
           <span>Date d'entrée en vigueur de cette version</span>
           <HelpIndicatorButton onMouseEnter={() => setActiveHelpPopup("versions")} onMouseLeave={() => setActiveHelpPopup(null)} />

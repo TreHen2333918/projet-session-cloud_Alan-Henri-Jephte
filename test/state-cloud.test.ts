@@ -24,6 +24,7 @@ import "./indexeddb-mock.ts";
 import {
   appState,
   loadDatabase,
+  EmptyCloudDatabaseError,
   saveDatabase,
   setCloudAdapter,
   isCloudMode,
@@ -175,4 +176,18 @@ test("cloudShouldSkipActivity keeps only the activity being drafted local", () =
   assert.equal(cloudShouldSkipActivity({ id: "2627-009" }), true);
   assert.equal(cloudShouldSkipActivity({ id: "2627-001" }), false);
   activitiesState.draftActivityId = null;
+});
+
+test("empty team database: nothing is written until the user chooses, then this browser's data can be copied", async () => {
+  setCloudAdapter(null);
+  appState.activities = [activity("2627-001", "Locale"), activity("2627-002", "Supprimée", { deleted: true })] as any;
+  await saveDatabase();
+
+  const { adapter, saved } = fakeAdapter(async () => null);
+  setCloudAdapter(adapter);
+  await assert.rejects(loadDatabase({ emptyCloud: "ask" }), (e: unknown) => e instanceof EmptyCloudDatabaseError && e.localActivityCount === 1);
+  assert.equal(saved.length, 0);
+
+  await loadDatabase({ emptyCloud: "copy" });
+  assert.deepEqual(saved.at(-1).activities.map((a: any) => a.id), ["2627-001", "2627-002"]);
 });

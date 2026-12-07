@@ -6,7 +6,8 @@
  * Definitions (also explained in the dashboard's help text):
  * - Hours are the activity's booked time slots, room by room (two rooms booked 4 h = 8 h), without
  *   set-up and tear-down. An activity without dated slots uses its own dates and hours.
- * - A slot is an evening slot when it starts at or after the evening threshold (17:00 by default).
+ * - A slot's hours before the evening threshold (17:00 by default) are day hours, the others evening
+ *   hours: a slot from 15:00 to 22:00 counts 2 h of day and 5 h of evening.
  * - Billing status: "billed" once marked as billed; otherwise "to_bill" when it has revenue and is
  *   confirmed (approved or later), "unconfirmed" when it has revenue but is still a draft or a
  *   quote sent to the client, "free" when it has no revenue (rooms lent free to internal clients).
@@ -24,7 +25,6 @@ import { NO_ROOM_KEY, reservationRoomKey, reservationRoomLabel } from "./calenda
 export { NO_ROOM_KEY };
 export const NO_DEPARTMENT_KEY = "__no_department__";
 export const NO_CATEGORY_KEY = "__no_category__";
-export const OTHER_ACCOUNTS_KEY = "__other_accounts__";
 export const DEFAULT_EVENING_START = "17:00";
 /** localStorage key of the evening threshold chosen on the dashboard (also used by the Excel export). */
 export const EVENING_START_PREF_KEY = "outil_marie_dashboard_evening";
@@ -56,12 +56,15 @@ export interface DashboardFilters {
   room: string;
 }
 
+/** A booked slot, or its day or evening part when it spans the evening threshold. */
 export interface Segment {
   roomKey: string;
   roomLabel: string;
   date: string;
+  /** Times of the whole slot, also on each part of a split one. */
   start: string;
   end: string;
+  /** Hours of this part. */
   hours: number;
   /** null when the start time is unknown. */
   moment: Moment | null;
@@ -79,7 +82,7 @@ export interface ActivityFigures {
   hours: number;
   /** Part of the activity kept by the room and moment filters (1 without those filters). */
   share: number;
-  /** Revenue (sum of the billing lines) times share. */
+  /** Revenue (see DashboardInput.revenue) times share. */
   revenue: number;
   /** Theoretical room value lent free to an internal client, times share. */
   internalFreeValue: number;
@@ -123,6 +126,8 @@ export interface DashboardInput {
   filters: DashboardFilters;
   /** Theoretical room tariff of an activity (getRoomsTariffTotal), used for internal free loans. */
   roomValue?: (act: any) => number;
+  /** Revenue of an activity; by default the sum of its billing lines. */
+  revenue?: (act: any) => number;
 }
 
 // ---------------------------------------------------------------------------
@@ -172,19 +177,28 @@ export function activityRevenue(act: any): number {
 export function activitySegments(act: any, eveningStart: string = DEFAULT_EVENING_START): Segment[] {
   const reservations: any[] = Array.isArray(act?.reservations) ? act.reservations : [];
   const segments: Segment[] = [];
-  const make = (res: any | null, date: string, start: string, end: string): Segment => ({
-    roomKey: res ? reservationRoomKey(res) : NO_ROOM_KEY,
-    roomLabel: res ? reservationRoomLabel(res) : "",
-    date,
-    start: normalizeTime(start),
-    end: normalizeTime(end),
-    hours: calculateHoursFromTimes(normalizeTime(start), normalizeTime(end)),
-    moment: slotMoment(start, eveningStart)
-  });
+  const make = (res: any | null, date: string, start: string, end: string): Segment[] => {
+    const whole: Segment = {
+      roomKey: res ? reservationRoomKey(res) : NO_ROOM_KEY,
+      roomLabel: res ? reservationRoomLabel(res) : "",
+      date,
+      start: normalizeTime(start),
+      end: normalizeTime(end),
+      hours: calculateHoursFromTimes(normalizeTime(start), normalizeTime(end)),
+      moment: slotMoment(start, eveningStart)
+    };
+    if (whole.moment !== "day") return [whole];
+    const dayHours = calculateHoursFromTimes(whole.start, normalizeTime(eveningStart) || DEFAULT_EVENING_START);
+    if (whole.hours <= dayHours) return [whole];
+    return [
+      { ...whole, hours: dayHours },
+      { ...whole, hours: round2(whole.hours - dayHours), moment: "evening" }
+    ];
+  };
 
   reservations.forEach(res => {
     (Array.isArray(res?.slots) ? res.slots : []).forEach((slot: any) => {
-      if (isDateStr(slot?.date)) segments.push(make(res, slot.date, slot.start_time, slot.end_time));
+      if (isDateStr(slot?.date)) segments.push(...make(res, slot.date, slot.start_time, slot.end_time));
     });
   });
   if (segments.length > 0) return segments;
@@ -196,7 +210,7 @@ export function activitySegments(act: any, eveningStart: string = DEFAULT_EVENIN
   const places = reservations.length > 0 ? reservations : [null];
   let date = act.date_start;
   for (let i = 0; i < MAX_FALLBACK_DAYS && date <= end; i++) {
-    places.forEach(res => segments.push(make(res, date, act.start_time, act.end_time)));
+    places.forEach(res => segments.push(...make(res, date, act.start_time, act.end_time)));
     date = addDays(date, 1);
   }
   return segments;
@@ -322,7 +336,7 @@ export function activityFigures(act: any, input: Omit<DashboardInput, "activitie
   let share = 1;
   if (narrowed) share = allHours > 0 ? keptHours / allHours : kept.length / all.length;
 
-  const fullRevenue = activityRevenue(act);
+  const fullRevenue = (input.revenue || activityRevenue)(act);
   const roomValue = act.client_type === "interne" && input.roomValue ? Number(input.roomValue(act)) || 0 : 0;
   return {
     act,
@@ -443,13 +457,6 @@ export function computeDashboardSummary(input: DashboardInput): DashboardSummary
   };
 }
 
-/** The largest `max` accounts, the rest folded into one OTHER_ACCOUNTS_KEY row. */
-export function foldAccounts(rows: { key: string; revenue: number }[], max = 8): { key: string; revenue: number }[] {
-  if (rows.length <= max) return rows;
-  const rest = rows.slice(max).reduce((sum, r) => sum + r.revenue, 0);
-  return [...rows.slice(0, max), { key: OTHER_ACCOUNTS_KEY, revenue: round2(rest) }];
-}
-
 /** The evening threshold chosen on the dashboard, or the default. */
 export function readEveningStartPref(): string {
   try {
@@ -471,4 +478,202 @@ export function momentLabel(segments: Segment[]): string {
   const day = segments.some(s => s.moment === "day");
   const evening = segments.some(s => s.moment === "evening");
   return day && evening ? "Jour et soir" : day ? "Jour" : evening ? "Soir" : "";
+}
+
+// ---------------------------------------------------------------------------
+// Comparison with the previous year
+// ---------------------------------------------------------------------------
+
+function shiftYear(value: string, years: number): string {
+  return value ? `${Number(value.slice(0, 4)) + years}${value.slice(4)}` : "";
+}
+
+/** The same period one year earlier. */
+export function previousYearPeriod(period: DashboardPeriod): DashboardPeriod {
+  if (period.mode === "month") return { mode: "month", month: shiftYear(period.month, -1) };
+  if (period.mode === "range") return { mode: "range", from: shiftYear(period.from, -1), to: shiftYear(period.to, -1) };
+  const match = /^(\d{4})-(\d{4})$/.exec(period.fiscalYear);
+  return { ...period, fiscalYear: match ? `${Number(match[1]) - 1}-${Number(match[2]) - 1}` : "" };
+}
+
+export interface MonthRevenue {
+  /** "YYYY-MM" */
+  key: string;
+  billed: number;
+  toBill: number;
+  unconfirmed: number;
+  total: number;
+  /** Billed and confirmed revenue of the same month one year earlier. */
+  previous: number;
+}
+
+/** Revenue per month by billing status, beside the same month of the previous year. */
+export function compareMonths(summary: DashboardSummary, previous: DashboardSummary): MonthRevenue[] {
+  const rows = new Map<string, MonthRevenue>(
+    summary.byMonth.map(m => [m.key, { key: m.key, billed: 0, toBill: 0, unconfirmed: 0, total: 0, previous: 0 }])
+  );
+  summary.activities.forEach(f => {
+    const row = rows.get(f.month);
+    if (!row) return;
+    if (f.billing === "billed") row.billed += f.revenue;
+    else if (f.billing === "to_bill") row.toBill += f.revenue;
+    else if (f.billing === "unconfirmed") row.unconfirmed += f.revenue;
+  });
+  previous.activities.forEach(f => {
+    const row = rows.get(shiftYear(f.month, 1));
+    if (row && f.billing !== "unconfirmed") row.previous += f.revenue;
+  });
+  return [...rows.values()].map(r => ({
+    key: r.key,
+    billed: round2(r.billed),
+    toBill: round2(r.toBill),
+    unconfirmed: round2(r.unconfirmed),
+    total: round2(r.billed + r.toBill + r.unconfirmed),
+    previous: round2(r.previous)
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Activities to bill, staff hours
+// ---------------------------------------------------------------------------
+
+function lastDate(act: any): string {
+  const slotDates = (act.reservations || [])
+    .flatMap((r: any) => (r.slots || []).map((s: any) => s.date))
+    .filter(isDateStr)
+    .sort();
+  return act.date_end || slotDates[slotDates.length - 1] || act.date_start || "";
+}
+
+/**
+ * Confirmed activities that have taken place and aren't billed yet, oldest first. Every period is
+ * included: unbilled work from a past quarter is exactly what must not be forgotten.
+ */
+export function listToBill(activities: any[], today: string, revenue: (act: any) => number = activityRevenue) {
+  return (activities || [])
+    .filter(act => act && !act.deleted && typeof act.name === "string" && act.name.trim())
+    .map(act => ({ act, end: lastDate(act), amount: revenue(act) }))
+    .filter(({ act, end, amount }) => isDateStr(end) && end < today && billingStatus(act, amount) === "to_bill")
+    .map(({ act, end, amount }) => ({
+      id: act.id as string,
+      name: act.name as string,
+      dateEnd: end,
+      client: (act.activity_manager?.company_name || act.department || "") as string,
+      amount: round2(amount),
+      daysSince: Math.round((Date.parse(today) - Date.parse(end)) / 86400000)
+    }))
+    .sort((a, b) => a.dateEnd.localeCompare(b.dateEnd));
+}
+
+/** Regular and overtime hours of one staff line, for all its people. */
+function staffHours(s: any): number {
+  return ((s.hours || 0) + (s.overtime_hours || 0)) * (s.count !== undefined ? s.count : 1);
+}
+
+/** Staff hours (regular and overtime) of billed activities in a fiscal year, per job id. */
+export function billedStaffHours(activities: any[], fiscalYear: string): Map<string, number> {
+  const hours = new Map<string, number>();
+  (activities || []).forEach(act => {
+    if (!act || act.deleted || !act.name?.trim() || getFiscalYear(act.date_start) !== fiscalYear) return;
+    if (billingStatus(act) !== "billed") return;
+    (act.reservations || []).forEach((r: any) =>
+      (r.staff || []).forEach((s: any) => {
+        if (!s.salary_id) return;
+        hours.set(s.salary_id, (hours.get(s.salary_id) || 0) + staffHours(s));
+      })
+    );
+  });
+  return hours;
+}
+
+/** Staff hours per job id, split by whether the activity is billed; busiest job first. */
+export function staffHoursByJob(figures: ActivityFigures[]) {
+  const jobs = new Map<string, { jobId: string; billed: number; unbilled: number }>();
+  figures.forEach(f =>
+    (f.act.reservations || []).forEach((r: any) =>
+      (r.staff || []).forEach((s: any) => {
+        if (!s.salary_id) return;
+        const job = jobs.get(s.salary_id) || { jobId: s.salary_id as string, billed: 0, unbilled: 0 };
+        job[f.billing === "billed" ? "billed" : "unbilled"] += staffHours(s) * f.share;
+        jobs.set(s.salary_id, job);
+      })
+    )
+  );
+  return [...jobs.values()]
+    .map(j => ({ ...j, billed: round2(j.billed), unbilled: round2(j.unbilled) }))
+    .filter(j => j.billed + j.unbilled > 0)
+    .sort((a, b) => b.billed + b.unbilled - (a.billed + a.unbilled) || a.jobId.localeCompare(b.jobId));
+}
+
+// ---------------------------------------------------------------------------
+// Room occupancy and the analysis table
+// ---------------------------------------------------------------------------
+
+/** Booked hours per room, split day/evening, busiest room first. */
+export function roomOccupancy(figures: ActivityFigures[]) {
+  const rooms = new Map<string, { key: string; day: number; evening: number }>();
+  figures.forEach(f =>
+    f.segments.forEach(s => {
+      if (!s.moment) return;
+      const room = rooms.get(s.roomKey) || { key: s.roomKey, day: 0, evening: 0 };
+      room[s.moment] += s.hours;
+      rooms.set(s.roomKey, room);
+    })
+  );
+  return [...rooms.values()]
+    .map(r => ({ ...r, day: round2(r.day), evening: round2(r.evening) }))
+    .filter(r => r.day + r.evening > 0)
+    .sort((a, b) => b.day + b.evening - (a.day + a.evening) || a.key.localeCompare(b.key, "fr"));
+}
+
+export type AnalysisGroup = "month" | "department" | "category";
+
+export interface AnalysisRow {
+  key: string;
+  activities: number;
+  hours: number;
+  eveningHours: number;
+  staffHours: number;
+  billed: number;
+  /** Confirmed but not billed yet. */
+  confirmed: number;
+  /** Value of the rooms lent free to internal clients. */
+  internalValue: number;
+}
+
+/** The cross table: one row per month, department or client category, with hours and money. */
+export function analyzeActivities(figures: ActivityFigures[], groupBy: AnalysisGroup): { rows: AnalysisRow[]; total: AnalysisRow } {
+  const empty = (key: string): AnalysisRow => ({ key, activities: 0, hours: 0, eveningHours: 0, staffHours: 0, billed: 0, confirmed: 0, internalValue: 0 });
+  const rows = new Map<string, AnalysisRow>();
+  const total = empty("total");
+
+  figures.forEach(f => {
+    const row = rows.get(f[groupBy]) || empty(f[groupBy]);
+    rows.set(row.key, row);
+    const evening = f.segments.reduce((sum, s) => sum + (s.moment === "evening" ? s.hours : 0), 0);
+    const staff = (f.act.reservations || []).flatMap((r: any) => r.staff || []).reduce((sum: number, s: any) => sum + staffHours(s), 0) * f.share;
+    [row, total].forEach(r => {
+      r.activities += 1;
+      r.hours += f.hours;
+      r.eveningHours += evening;
+      r.staffHours += staff;
+      if (f.billing === "billed") r.billed += f.revenue;
+      else if (f.billing === "to_bill") r.confirmed += f.revenue;
+      r.internalValue += f.internalFreeValue;
+    });
+  });
+
+  const tidy = (r: AnalysisRow): AnalysisRow => ({
+    ...r,
+    hours: round2(r.hours),
+    eveningHours: round2(r.eveningHours),
+    staffHours: round2(r.staffHours),
+    billed: round2(r.billed),
+    confirmed: round2(r.confirmed),
+    internalValue: round2(r.internalValue)
+  });
+  const sorted = [...rows.values()].map(tidy);
+  if (groupBy === "month") sorted.sort((a, b) => a.key.localeCompare(b.key));
+  else sorted.sort((a, b) => b.billed + b.confirmed - (a.billed + a.confirmed) || b.hours - a.hours || a.key.localeCompare(b.key, "fr"));
+  return { rows: sorted, total: tidy(total) };
 }

@@ -2,30 +2,42 @@ rules_version = '2';
 
 // Règles de sécurité de la base partagée (voir ACTIONS_FIREBASE.md pour le déploiement).
 //
-// Un seul rôle : toute personne connectée avec un compte courriel + mot de passe du projet a
-// accès à toutes les données de l'équipe. Les connexions anonymes et tout le reste sont refusés.
-// Les comptes sont créés par l'administration du projet ; l'inscription publique doit être
-// désactivée dans la console (Authentication > Paramètres > Actions des utilisateurs), sinon
-// n'importe qui pourrait se créer un compte et lire les données.
+// L'accès est réservé aux membres de l'équipe : une personne est membre quand le document
+// members/{uid} existe pour son compte, avec un champ « role » :
+//   full_access      lecture et écriture
+//   dashboard_only   lecture seule (l'app n'affiche que le tableau de bord)
+// Ces documents se créent à la main dans la console Firebase. Personne ne peut s'ajouter soi-même :
+// un compte connecté qui n'est pas membre n'a accès à rien.
 //
 // Collections écrites par l'application (src/services/firebase/cloud-adapter.ts) :
 //   config/settings         configuration commune (salles, départements, tarifs, comptes...)
 //   activities/{id}         une activité par document, avec _meta (auteur, heure, jeton de création)
 //   activityVersions/{id}   historique des versions d'une activité
 //   reconDecisions/{key}    décisions du rapprochement GL
+//   members/{uid}           rôle d'une personne (écrit seulement dans la console)
 //   users/{uid}             préférences d'une personne (thème, favoris, période choisie)
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isTeamMember() {
+    function isSignedIn() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'password'
         && request.auth.token.email is string
         && request.auth.token.email.size() > 0;
-      // Durcissement possible (liste blanche gérée dans la console, un document par courriel
-      // dans la collection « team ») : ajouter la ligne suivante dans le return ci-dessus.
-      //   && exists(/databases/$(database)/documents/team/$(request.auth.token.email))
+    }
+
+    function memberRole() {
+      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role;
+    }
+
+    // Reading a missing member document fails the rule, which refuses the access.
+    function isTeamMember() {
+      return isSignedIn() && memberRole() in ['full_access', 'dashboard_only'];
+    }
+
+    function canWrite() {
+      return isSignedIn() && memberRole() == 'full_access';
     }
 
     // Who wrote it, stamped by the server: the app sends updatedAt = serverTimestamp().
@@ -35,9 +47,15 @@ service cloud.firestore {
         && meta.updatedAt == request.time;
     }
 
+    // Each person may read their own role; nobody may change one from the app.
+    match /members/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
     match /config/settings {
       allow read: if isTeamMember();
-      allow create, update: if isTeamMember() && stampedByCaller(request.resource.data._meta);
+      allow create, update: if canWrite() && stampedByCaller(request.resource.data._meta);
       allow delete: if false;
     }
 
@@ -45,7 +63,7 @@ service cloud.firestore {
       allow read: if isTeamMember();
 
       // A creation carries a token that starts with the creator's uid.
-      allow create: if isTeamMember()
+      allow create: if canWrite()
         && stampedByCaller(request.resource.data._meta)
         && request.resource.data._meta.createdBy == request.auth.token.email
         && request.resource.data._meta.createdToken is string
@@ -55,7 +73,7 @@ service cloud.firestore {
       // at the same moment: the second write arrives as an update with another token and is
       // refused, and that person's app renumbers its activity instead of overwriting the first.
       // (Documents without _meta, imported by another tool, accept the first token sent.)
-      allow update: if isTeamMember()
+      allow update: if canWrite()
         && stampedByCaller(request.resource.data._meta)
         && request.resource.data._meta.createdToken is string
         && request.resource.data._meta.createdToken
@@ -64,23 +82,23 @@ service cloud.firestore {
           == resource.data.get('_meta', {}).get('createdBy', request.resource.data._meta.get('createdBy', ''));
 
       // Deleting is a team decision (the app first moves activities to its recycle bin).
-      allow delete: if isTeamMember();
+      allow delete: if canWrite();
     }
 
     match /activityVersions/{versionId} {
       allow read: if isTeamMember();
-      allow create, update: if isTeamMember()
+      allow create, update: if canWrite()
         && request.resource.data.author == request.auth.token.email
         && request.resource.data.activityId is string;
-      allow delete: if isTeamMember();
+      allow delete: if canWrite();
     }
 
     match /reconDecisions/{key} {
       allow read: if isTeamMember();
-      allow create, update: if isTeamMember()
+      allow create, update: if canWrite()
         && request.resource.data.author == request.auth.token.email
         && request.resource.data.key is string;
-      allow delete: if isTeamMember();
+      allow delete: if canWrite();
     }
 
     // Each person reads and writes only their own preferences.

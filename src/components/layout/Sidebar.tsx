@@ -78,8 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView, onO
     // otherwise scroll the whole app sideways to reveal it.
     if (isOpen) closeButtonRef.current?.focus({ preventScroll: true });
   }, [isOpen]);
-  // Every real user is "full_access" today (no login yet), so this filter is a no-op in
-  // practice — see state/permissions.ts.
+  // Views allowed for the signed-in user's role (from /members/{uid}) — see state/permissions.ts.
   const visibleNavItems = NAV_ITEMS.filter(item => canAccessView(item.id, getCurrentUserRole()));
 
   useEffect(() => {

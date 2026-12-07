@@ -19,7 +19,8 @@ Firebase de la personne. Supabase vérifie ce jeton auprès de Firebase (intégr
 Auth »), puis les règles du bucket n'acceptent que les comptes courriel et mot de passe du projet
 Firebase `projet-final-cloud`. Le bucket est privé : aucun fichier n'a d'adresse publique.
 
-Une personne retirée de l'équipe dans Firebase perd donc aussi l'accès aux pièces jointes.
+Il faut aussi être inscrit dans la table `membres` de Supabase (section 3). Supabase ne peut pas lire
+la liste de Firestore : quand une personne quitte l'équipe, il faut la retirer aux deux endroits.
 
 ## 1. Projet Supabase
 
@@ -46,6 +47,8 @@ Une personne retirée de l'équipe dans Firebase perd donc aussi l'accès aux pi
   - crée le bucket privé `pieces-jointes`, avec 25 Mo au maximum par fichier ;
   - autorise la lecture, l'ajout et la suppression aux seuls comptes de l'équipe, sous le dossier
     `activites/`.
+- [ ] Dans Table Editor > `membres`, ajouter une ligne par personne en accès complet : son UID Firebase
+      et le rôle `full_access`. Sans cette ligne, l'envoi et l'ouverture des fichiers sont refusés.
 - [ ] Dans Storage > `pieces-jointes`, vérifier que le bucket n'est pas « Public ».
 - [ ] Si le projet Firebase change de nom, remplacer `projet-final-cloud` dans le script, puis le
       relancer.

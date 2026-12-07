@@ -1,8 +1,3 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand (the app's own tokens: Outfit, slate paper, navy sidebar, blue action)
- * nav: kept, the navy sidebar echoed as the brand panel · signature: the navy panel that becomes the app's sidebar after sign-in · states: default, hover, focus, active, disabled, busy, error, success, empty
- * axes: slate paper/Outfit 700/blue action · posture: split, form on the paper side, stacked under 60rem · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S3 R4 V3 · weakest: V, the panel is text only; a real photo of the Cégep's rooms would give it a face */
-
 @use "mixins" as *;
 
 /* Screens shown before the application (sign-in, loading, error). Only the app's tokens
@@ -16,7 +11,7 @@
   background-color: var(--bg-main);
 }
 
-/* Brand panel: a compact band on phones, the navy column of the sidebar on wide screens. */
+/* Brand panel: a compact band on phones, the sidebar's column on wide screens. */
 .auth-brand {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -25,7 +20,8 @@
   padding: max(1rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) 1rem
     max(1.25rem, env(safe-area-inset-left));
   background-color: var(--bg-sidebar);
-  color: var(--text-light);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--sidebar-border);
 }
 
 .auth-brand-logo {
@@ -37,7 +33,7 @@
 
 .auth-brand-name {
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.25;
   overflow-wrap: break-word;
   min-width: 0;
@@ -65,8 +61,8 @@
 
 /* Form */
 .auth-title {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: 1.625rem;
+  font-weight: 300;
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--text-primary);
@@ -94,7 +90,7 @@
 
   label {
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 400;
     color: var(--text-primary);
   }
 
@@ -148,7 +144,7 @@
   padding: 0 0.875rem;
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--link);
   background: none;
   border: none;
@@ -172,7 +168,7 @@
   margin: -0.5rem -0.25rem;
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--link);
   background: none;
   border: none;
@@ -256,21 +252,17 @@
   padding: 0.5rem 1.25rem;
   font: inherit;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 400;
   border-radius: var(--radius-md);
   cursor: pointer;
   transition:
     background-color var(--dur-micro) var(--ease-out),
     border-color var(--dur-micro) var(--ease-out),
-    transform var(--dur-micro) var(--ease-out);
+    opacity var(--dur-micro) var(--ease-out);
 
   &:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
-  }
-
-  &:active:not(:disabled) {
-    transform: translateY(1px);
   }
 
   &:disabled {
@@ -379,7 +371,7 @@
   }
 }
 
-/* Wide screens: the brand band becomes the navy column, header on top and lede at the foot,
+/* Wide screens: the brand band becomes a column, header on top and lede at the foot,
    like the sidebar it turns into. The column is capped so wide monitors only widen the paper. */
 @media (min-width: 60rem) {
   .auth-screen {
@@ -393,6 +385,7 @@
     align-items: flex-start;
     gap: 0.25rem;
     padding: 2.5rem;
+    border-bottom: none;
     border-inline-end: 1px solid var(--sidebar-border);
   }
 
@@ -404,6 +397,7 @@
 
   .auth-brand-name {
     font-size: 1.75rem;
+    font-weight: 300;
     letter-spacing: -0.02em;
   }
 
@@ -438,11 +432,6 @@
   .auth-submit,
   .auth-secondary {
     transition: none;
-  }
-
-  .auth-submit:active:not(:disabled),
-  .auth-secondary:active:not(:disabled) {
-    transform: none;
   }
 
   /* A still ring; the button text and the status line already say what is happening. */

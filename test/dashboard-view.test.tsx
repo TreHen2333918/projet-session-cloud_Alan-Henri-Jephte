@@ -13,7 +13,7 @@ test.after(() => dom.window.close());
   clear() { this.store = {}; }
 };
 
-import { render, cleanup, fireEvent } from "@testing-library/react";
+import { render, cleanup, fireEvent, within } from "@testing-library/react";
 import { setAppState } from "../src/state/state.ts";
 import { reconciliationState } from "../src/services/reconciliation.ts";
 import { DashboardView } from "../src/components/dashboard-view.tsx";
@@ -57,49 +57,13 @@ function activity(overrides: any = {}) {
 }
 
 test.beforeEach(() => {
+  (globalThis as any).localStorage.clear();
   setAppState(baseState());
   reconciliationState.results = [];
   document.body.innerHTML = "";
 });
 
 test.afterEach(() => cleanup());
-
-test("renders the headline figures: activities, hours, revenue, reconciliation", () => {
-  setAppState(
-    baseState({
-      activities: [activity({ distributions: [{ amount: 100 }, { amount: 50 }] }), activity({ id: "act-2", name: "", distributions: [{ amount: 999 }] })]
-    })
-  );
-
-  const { container } = render(<DashboardView />);
-
-  const values = Array.from(container.querySelectorAll(".stat-value")).map(el => el.textContent);
-  assert.equal(values[0], "1"); // blank activity excluded
-  assert.match(values[2]!, /150,00/); // revenue formatted as currency
-});
-
-test("shows the reconciliation rate computed from reconciliationState.results", () => {
-  reconciliationState.results = [
-    { status: "valid" },
-    { status: "valid" },
-    { status: "diff" },
-    { status: "unentered" } // excluded from the denominator
-  ];
-
-  const { container } = render(<DashboardView />);
-  const values = Array.from(container.querySelectorAll(".stat-value")).map(el => el.textContent);
-  assert.equal(values[3], "67%"); // 2 valid / 3 app-side records, rounded
-});
-
-test("renders the horizontal bar breakdowns (month, department, client category, room, account)", () => {
-  setAppState(baseState({ activities: [activity({ distributions: [{ account_code: "4100", amount: 10 }] })] }));
-  const { container } = render(<DashboardView />);
-  assert.equal(container.querySelectorAll("canvas").length, 0);
-  assert.deepEqual(
-    Array.from(container.querySelectorAll(".dash-breakdown .dash-card-title")).map(el => el.textContent),
-    ["Par mois", "Par département", "Par catégorie de client", "Par salle", "Revenus par compte du Grand Livre"]
-  );
-});
 
 test("shows a prompt instead of employee stats when no salary is configured", () => {
   const { container, getByText } = render(<DashboardView />);
@@ -311,89 +275,135 @@ function seasonState() {
   });
 }
 
-function splitRows(container: HTMLElement, titleId: string) {
-  const card = container.querySelector(`#${titleId}`)!.closest("section")!;
-  return Array.from(card.querySelectorAll(".dash-split-row")).map(row =>
-    Array.from(row.querySelectorAll(".dash-split-name, .dash-split-hours, .dash-split-count")).map(el => el.textContent).join(" | ")
+const kpis = (container: HTMLElement) => Array.from(container.querySelectorAll(".dash-kpis .stat-value")).map(el => el.textContent!.replace(/\s/g, " "));
+const change = (container: HTMLElement, id: string, value: string) => fireEvent.change(container.querySelector(id)!, { target: { value } });
+
+test("KPIs: billed, confirmed, to bill, room hours, rooms lent to internal clients", () => {
+  const state = seasonState();
+  state.activities.push(
+    activity({ id: "gala", name: "Gala", state: "planifiee", date_start: "2026-05-01", distributions: [{ amount: 250 }] }),
+    activity({ id: "blank", name: " ", billed_at: "2025-09-20", distributions: [{ amount: 999 }] })
   );
-}
-
-test("billed and unbilled hours: billed, then the unbilled total and its three parts", () => {
-  setAppState(seasonState());
+  setAppState(state);
   const { container } = render(<DashboardView />);
-  assert.deepEqual(splitRows(container, "dash-billing-title"), [
-    "Facturées | 4 h | 1 activité",
-    "Non facturées | 2 h | 1 activité",
-    "À facturer | 0 h | 0 activité",
-    "Non confirmées | 0 h | 0 activité",
-    "Sans frais | 2 h | 1 activité"
-  ]);
+  assert.match(kpis(container)[0], /^800,00/);
+  assert.match(kpis(container)[1], /^250,00/);
+  assert.equal(kpis(container)[3], "6 h");
+  assert.match(container.querySelector(".dash-kpis")!.textContent!, /67 % en soirée/);
 });
 
-test("day or evening: hours split by the evening threshold, which can be changed", () => {
-  setAppState(seasonState());
-  const { container } = render(<DashboardView />);
-  assert.deepEqual(splitRows(container, "dash-moment-title"), ["Jour | 2 h | 1 activité", "Soir | 4 h | 1 activité"]);
+test("draws the four charts when there is data, and empty states otherwise", () => {
+  const state = seasonState();
+  state.activities[1].department = "Arts";
+  (state.activities[0].reservations[0] as any).staff = [{ salary_id: "tech", hours: 4, count: 1 }];
+  setAppState(state);
+  assert.equal(render(<DashboardView />).container.querySelectorAll("canvas").length, 4);
+  cleanup();
 
-  fireEvent.change(container.querySelector("#dash-evening")!, { target: { value: "19:00" } });
-  assert.deepEqual(splitRows(container, "dash-moment-title"), ["Jour | 6 h | 2 activités", "Soir | 0 h | 0 activité"]);
-  fireEvent.change(container.querySelector("#dash-evening")!, { target: { value: "17:00" } });
-});
-
-test("the department filter scopes every figure and can be reset", () => {
-  setAppState(seasonState());
+  setAppState(baseState());
   const { container, getByText } = render(<DashboardView />);
-  fireEvent.change(container.querySelector("#dash-department")!, { target: { value: "Arts" } });
-  const values = Array.from(container.querySelectorAll(".stat-value")).map(el => el.textContent);
-  assert.equal(values[0], "1");
-  assert.equal(values[1], "2 h");
-  assert.match(container.querySelector(".dash-scope")!.textContent!, /1 activité correspondant aux filtres/);
-
-  fireEvent.click(getByText("Réinitialiser les filtres"));
-  assert.equal(container.querySelector(".stat-value")!.textContent, "2");
+  assert.equal(container.querySelectorAll("canvas").length, 0);
+  getByText("Aucun revenu pour cette période et ces filtres.");
+  getByText("Toutes les activités passées sont facturées.");
 });
 
-test("one month: only that month's activities, and no month breakdown", () => {
+test("the filters scope the figures, are remembered, and can be reset", () => {
+  setAppState(seasonState());
+  const first = render(<DashboardView />);
+  change(first.container, "#dash-department", "Arts");
+  assert.equal(kpis(first.container)[3], "2 h");
+  cleanup();
+
+  const { container, getByText } = render(<DashboardView />);
+  assert.equal(kpis(container)[3], "2 h");
+  fireEvent.click(getByText("Réinitialiser les filtres (1)"));
+  assert.equal(kpis(container)[3], "6 h");
+
+  change(container, "#dash-room", "Salle A");
+  assert.equal(kpis(container)[3], "4 h");
+  change(container, "#dash-room", "");
+  change(container, "#dash-category", "Interne");
+  assert.equal(kpis(container)[3], "2 h");
+});
+
+test("the evening threshold can be changed", () => {
   setAppState(seasonState());
   const { container } = render(<DashboardView />);
-  fireEvent.click(Array.from(container.querySelectorAll(".dash-segment")).find(b => b.textContent === "Un mois")!);
-  fireEvent.change(container.querySelector("#dash-month")!, { target: { value: "2025-10" } });
-  assert.equal(container.querySelector(".stat-value")!.textContent, "1");
-  assert.match(container.querySelector(".dash-scope")!.textContent!, /^Octobre 2025/);
-  assert.equal(
-    Array.from(container.querySelectorAll(".dash-breakdown .dash-card-title")).some(el => el.textContent === "Par mois"),
-    false
+  change(container, "#dash-moment", "evening");
+  assert.equal(kpis(container)[3], "4 h");
+  change(container, "#dash-evening", "19:00");
+  assert.equal(kpis(container)[3], "3,5 h");
+});
+
+test("period: one month, or precise dates; a saved month outside the period is ignored", () => {
+  localStorage.setItem("outil_marie_dashboard_filters", JSON.stringify({ month: "2031-01" }));
+  setAppState(seasonState());
+  const { container } = render(<DashboardView />);
+  assert.equal(kpis(container)[3], "6 h");
+  change(container, "#dash-month", "2025-10");
+  assert.equal(kpis(container)[3], "2 h");
+  change(container, "#dash-month", "range");
+  assert.equal((container.querySelector("#dash-from") as HTMLInputElement).value, "2025-07-01");
+  change(container, "#dash-to", "2025-09-30");
+  assert.equal(kpis(container)[3], "4 h");
+});
+
+test("the analysis table regroups with a total, and its rows filter the dashboard", () => {
+  setAppState(seasonState());
+  const { container, getByRole } = render(<DashboardView />);
+  const table = () => container.querySelector("#dash-analysis table") as HTMLElement;
+  const labels = () => Array.from(table().querySelectorAll("tbody th")).map(th => th.textContent);
+  assert.deepEqual(labels(), ["sept. 2025", "oct. 2025"]);
+  assert.match(table().querySelector("tfoot")!.textContent!.replace(/\s/g, " "), /^Total26 h4 h0 h800,00 \$/);
+
+  fireEvent.click(within(table()).getByText("oct. 2025"));
+  assert.equal((container.querySelector("#dash-month") as HTMLSelectElement).value, "2025-10");
+  fireEvent.click(within(table()).getByText("oct. 2025"));
+  assert.equal(labels().length, 2);
+
+  fireEvent.click(within(getByRole("group", { name: "Regrouper par" })).getByText("Département"));
+  assert.deepEqual(labels(), ["Sans département", "Arts"]);
+});
+
+test("'À traiter' shows pending work, or that there is none", () => {
+  reconciliationState.results = [{ status: "valid" }];
+  const first = render(<DashboardView />);
+  first.getByText("Rien à traiter pour cette période.");
+  cleanup();
+
+  setAppState(baseState({ activities: [activity({ state: "brouillon" }), activity({ id: "s", state: "soumise" })] }));
+  reconciliationState.results = [{ status: "diff" }];
+  const { container, getByText } = render(<DashboardView />);
+  getByText("1 soumission en attente du client");
+  getByText("1 écart de montant avec le GL");
+  assert.equal(container.querySelectorAll(".attention-item").length, 3);
+  fireEvent.click(getByText("1 brouillon à compléter"));
+  assert.deepEqual(JSON.parse(localStorage.getItem("outil_marie_ui_state")!).activities.filterStatuses, ["brouillon"]);
+});
+
+test("a dashboard-only viewer gets plain KPI cards and no links to other views", () => {
+  localStorage.setItem("outil_marie_role_override_debug", "dashboard_only");
+  setAppState(baseState({ activities: [activity({ state: "brouillon" })] }));
+  const { container, queryByText } = render(<DashboardView />);
+  assert.equal(container.querySelectorAll(".dash-kpis button").length, 0);
+  assert.equal(queryByText("1 brouillon à compléter"), null);
+  assert.equal(queryByText("Importer le Grand Livre pour vérifier le rapprochement"), null);
+});
+
+test("past confirmed activities are listed to bill, whatever the period and filters", () => {
+  setAppState(
+    baseState({
+      activities: [
+        activity({ id: "late", name: "Gala", state: "approuvee", date_start: "2020-02-01", distributions: [{ amount: 250 }] }),
+        activity({ id: "billed", name: "Déjà facturée", date_start: "2020-02-01", billed_at: "2020-03-01", distributions: [{ amount: 1 }] })
+      ]
+    })
   );
-  fireEvent.click(Array.from(container.querySelectorAll(".dash-segment")).find(b => b.textContent === "Trimestres choisis")!);
-});
-
-test("breakdowns follow the chosen measure and offer a table with all three measures", () => {
-  setAppState(seasonState());
-  const { container } = render(<DashboardView />);
-  const roomCard = container.querySelector("#dash-by-room-title")!.closest("section")!;
-  const bars = () =>
-    Array.from(roomCard.querySelectorAll(".dash-bar-row")).map(r =>
-      `${r.querySelector(".dash-bar-label")!.textContent} ${r.querySelector(".dash-bar-value")!.textContent}`.replace(/\s/g, " ")
-    );
-  assert.deepEqual(bars(), ["Salle A 4 h", "Salle B 2 h"]);
-
-  fireEvent.click(Array.from(container.querySelectorAll(".dash-segment")).find(b => b.textContent === "Revenus")!);
-  assert.deepEqual(bars(), ["Salle A 800 $"], "rooms with no revenue are left out of the revenue bars");
-
-  fireEvent.click(roomCard.querySelector(".dash-view-toggle")!);
-  const headers = Array.from(roomCard.querySelectorAll("thead th")).map(th => th.textContent);
-  assert.deepEqual(headers, ["Salle", "Heures", "Activités", "Revenus"]);
-  fireEvent.click(Array.from(container.querySelectorAll(".dash-segment")).find(b => b.textContent === "Heures")!);
-});
-
-test("no matching activity: an empty state with a reset", () => {
-  setAppState(seasonState());
   const { container, getByText } = render(<DashboardView />);
-  fireEvent.change(container.querySelector("#dash-room")!, { target: { value: "__no_room__" } });
-  getByText("Aucune activité ne correspond à cette période et à ces filtres.");
-  assert.equal(container.querySelectorAll(".dash-breakdown").length, 0);
-  fireEvent.click(container.querySelector(".dash-empty-state button")!);
-  assert.equal(container.querySelectorAll(".dash-breakdown").length, 5);
+  const list = within(container.querySelector("#dash-to-bill") as HTMLElement);
+  list.getByText("Gala");
+  assert.equal(list.queryByText("Déjà facturée"), null);
+  getByText("1 activité passée à facturer");
 });
 
 export {};

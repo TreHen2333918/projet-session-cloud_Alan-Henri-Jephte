@@ -47,7 +47,7 @@ export function PricingGridGuideBanner({ rateType }: { rateType: "daily" | "hour
             lineHeight: 1.5
           }}
         >
-          <p style={{ fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>💡 Guide rapide pour la grille tarifaire :</p>
+          <p style={{ fontWeight: 500, color: "var(--text-primary)", marginBottom: 6 }}>💡 Guide rapide pour la grille tarifaire :</p>
           <ul style={{ paddingLeft: 18, margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
             <li>
               <strong>Gestion des versions :</strong> Les tarifs peuvent évoluer dans le temps. Le système sélectionne la version active

@@ -244,6 +244,11 @@ function pruneSafetyBackups(maxCount: number = SAFETY_BACKUPS_MAX): Promise<void
 
 export function getAppStateFromDb(): Promise<any | null> {
   if (cloudAdapter) return cloudAdapter.loadAppState();
+  return getLocalAppStateFromDb();
+}
+
+/** The data kept in this browser, even while a cloud session is active. */
+export function getLocalAppStateFromDb(): Promise<any | null> {
   return openAppDb().then(db => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(APP_STORE_NAME, "readonly");

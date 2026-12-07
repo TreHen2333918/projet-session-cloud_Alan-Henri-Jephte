@@ -37,7 +37,7 @@
 }
 
 [data-theme="dark"] .history-item-header:hover {
-  background-color: rgba(59, 130, 246, 0.1);
+  background-color: rgba(83, 58, 253, 0.1);
 }
 
 .history-item-header .version-info {
@@ -47,7 +47,7 @@
 }
 
 .history-item-header .version-title {
-  font-weight: 600;
+  font-weight: 400;
   font-size: 0.85rem;
   color: var(--text-primary);
 }
@@ -113,7 +113,7 @@
 }
 
 .diff-field {
-  font-weight: 600;
+  font-weight: 400;
   color: var(--text-secondary);
 }
 

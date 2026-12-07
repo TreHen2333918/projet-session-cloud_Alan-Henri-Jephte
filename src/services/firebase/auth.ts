@@ -2,8 +2,8 @@
  * auth.ts - Connexion par courriel et mot de passe (Firebase Auth).
  *
  * Il n'y a pas d'inscription dans l'app : les comptes de l'équipe sont créés par la personne qui
- * administre le projet Firebase (voir ACTIONS_FIREBASE.md). Toute personne connectée a accès à
- * l'ensemble des données (un seul rôle), les connexions anonymes étant refusées par les règles.
+ * administre le projet Firebase (voir ACTIONS_FIREBASE.md). Être connecté ne suffit pas : il faut
+ * aussi être membre de l'équipe (members.ts).
  */
 import {
   onAuthStateChanged,
@@ -105,6 +105,23 @@ export async function signOutAndClearLocalData(force = false): Promise<"pending"
   await signOut(auth);
   window.location.reload();
   return "done";
+}
+
+/**
+ * Signs out without touching the data kept in this browser: for the screens shown before the
+ * team's data was loaded, where the only local data could be someone's not-yet-shared work.
+ */
+export async function signOutKeepingLocalData(): Promise<void> {
+  const { auth, db } = getFirebase();
+  // Firestore's cache only holds team data already on the server: a former member's copy goes.
+  try {
+    await terminate(db);
+    await clearIndexedDbPersistence(db);
+  } catch (e) {
+    console.warn("Cache Firestore non vidé (autre onglet ouvert ?)", e);
+  }
+  await signOut(auth);
+  window.location.reload();
 }
 
 /** French message for a Firebase Auth error code, for the sign-in form. */

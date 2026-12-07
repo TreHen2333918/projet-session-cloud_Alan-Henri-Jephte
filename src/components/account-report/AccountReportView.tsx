@@ -143,7 +143,7 @@ export const AccountReportView: React.FC<AccountReportViewProps> = ({ onSelectVi
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <label htmlFor="filter-report-account" style={{ fontSize: "0.85rem", fontWeight: 600 }}>
+          <label htmlFor="filter-report-account" style={{ fontSize: "0.85rem", fontWeight: 500 }}>
             Filtrer par compte :
           </label>
           <select
@@ -246,7 +246,7 @@ export const AccountReportView: React.FC<AccountReportViewProps> = ({ onSelectVi
                     <span>{acc.description}</span>
                   </h3>
                 </div>
-                <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--primary)" }}>
+                <div style={{ fontSize: "1.1rem", fontWeight: 500, color: "var(--primary)" }}>
                   Total : {formatCurrency(totalAcc)}
                 </div>
               </div>

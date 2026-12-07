@@ -7,6 +7,7 @@
  * TypeScript support strips .ts but does not execute JSX.
  */
 import { getFiscalYear, getQuarterNumber, getActiveSalaryRate, getActiveSalaryOvertimeRate } from "./state/state.ts";
+import { isActivityInPeriod } from "./state/date-helpers.ts";
 import { getRoomsTariffTotal } from "./utils/utils.ts";
 
 // Pure KPI computation (no DOM) so it can be unit tested directly.
@@ -215,4 +216,28 @@ function computeJobsYearlyHours(activities: any[], selectedYear: string, salarie
   });
 }
 
-export { computeDashboardStats, computeEmployeeStats, computeJobsYearlyHours };
+// Counts behind the dashboard's "À traiter" strip. Each count matches exactly what the linked,
+// filtered list shows (activity log filtered by state + period, reconciliation tab by status), so
+// clicking an item never lands on a list of a different length.
+function computeAttentionCounts(activities: any[], selectedYear: string, selectedQuarters: number[], reconciliationResults: any[]) {
+  let drafts = 0;
+  let awaitingClient = 0;
+
+  activities.forEach(act => {
+    if (act.deleted || !isActivityInPeriod(act, selectedYear, selectedQuarters)) return;
+    if (act.state === "brouillon") drafts++;
+    else if (act.state === "soumise") awaitingClient++;
+  });
+
+  const countStatus = (status: string) => reconciliationResults.filter(r => r.status === status).length;
+
+  return {
+    drafts,
+    awaitingClient,
+    glDiff: countStatus("diff"),
+    glUnlogged: countStatus("unlogged"),
+    glUnentered: countStatus("unentered")
+  };
+}
+
+export { computeAttentionCounts, computeDashboardStats, computeEmployeeStats, computeJobsYearlyHours };

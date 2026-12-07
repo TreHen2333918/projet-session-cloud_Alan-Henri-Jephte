@@ -237,3 +237,16 @@ test("computeJobsYearlyHours aggregates hours per job type for the selected fisc
 });
 
 export {};
+
+import { computeAttentionCounts } from "../src/dashboard.ts";
+
+test("attention counts drafts and waiting submissions of the period, and GL issues by status", () => {
+  const activities = [
+    { name: "A", date_start: "2025-08-01", state: "brouillon" },
+    { name: "B", date_start: "2025-08-01", state: "soumise" },
+    { name: "C", date_start: "2025-08-01", state: "brouillon", deleted: true },
+    { name: "D", date_start: "2024-08-01", state: "brouillon" } // other fiscal year
+  ];
+  const counts = computeAttentionCounts(activities, "2025-2026", [1, 2, 3, 4], [{ status: "diff" }, { status: "unlogged" }, { status: "unlogged" }, { status: "valid" }]);
+  assert.deepEqual(counts, { drafts: 1, awaitingClient: 1, glDiff: 1, glUnlogged: 2, glUnentered: 0 });
+});

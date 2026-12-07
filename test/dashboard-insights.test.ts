@@ -10,12 +10,17 @@ import {
   isInPeriod,
   periodMonths,
   computeDashboardSummary,
-  foldAccounts,
+  analyzeActivities,
+  roomOccupancy,
+  staffHoursByJob,
+  listToBill,
+  billedStaffHours,
+  previousYearPeriod,
+  compareMonths,
   rankRows,
   NO_ROOM_KEY,
   NO_DEPARTMENT_KEY,
   NO_CATEGORY_KEY,
-  OTHER_ACCOUNTS_KEY,
   type DashboardFilters
 } from "../src/services/dashboard-insights.ts";
 
@@ -322,13 +327,78 @@ test("computeDashboardSummary: the internal free value only counts internal clie
   assert.equal(summary.totals.internalFreeValue, 300);
 });
 
-test("foldAccounts keeps the largest accounts and folds the rest into one row", () => {
-  const rows = [5, 4, 3, 2, 1].map((revenue, i) => ({ key: `A${i}`, revenue }));
-  assert.deepEqual(foldAccounts(rows, 3), [
-    { key: "A0", revenue: 5 },
-    { key: "A1", revenue: 4 },
-    { key: "A2", revenue: 3 },
-    { key: OTHER_ACCOUNTS_KEY, revenue: 3 }
+test("activitySegments: a slot spanning the evening threshold is split into day and evening hours", () => {
+  const split = (start: string, end: string) =>
+    activitySegments(activity({ reservations: [{ room_name: "Salle A", slots: [slot("2026-09-10", start, end)] }] })).map(s => [s.start, s.end, s.hours, s.moment]);
+  assert.deepEqual(split("15:00", "22:00"), [
+    ["15:00", "22:00", 2, "day"],
+    ["15:00", "22:00", 5, "evening"]
   ]);
-  assert.equal(foldAccounts(rows, 8).length, 5);
+  assert.deepEqual(split("16:00", "02:00"), [
+    ["16:00", "02:00", 1, "day"],
+    ["16:00", "02:00", 9, "evening"]
+  ]);
+  assert.deepEqual(split("09:00", "17:00"), [["09:00", "17:00", 8, "day"]]);
+});
+
+test("the revenue can be injected, and decides the billing status", () => {
+  const summary = computeDashboardSummary({ activities: [activity()], rooms: ROOMS, filters: filters(), revenue: () => 120 });
+  assert.equal(summary.totals.revenue, 120);
+  assert.equal(summary.billing.to_bill.activities, 1);
+});
+
+test("previousYearPeriod shifts quarters, months and dates by one year", () => {
+  assert.deepEqual(previousYearPeriod({ mode: "quarters", fiscalYear: "2026-2027", quarters: [1] }), { mode: "quarters", fiscalYear: "2025-2026", quarters: [1] });
+  assert.deepEqual(previousYearPeriod({ mode: "month", month: "2027-01" }), { mode: "month", month: "2026-01" });
+  assert.deepEqual(previousYearPeriod({ mode: "range", from: "2026-11-15", to: "" }), { mode: "range", from: "2025-11-15", to: "" });
+});
+
+test("compareMonths: revenue by billing status beside the previous year's confirmed revenue", () => {
+  const acts = season();
+  const current = computeDashboardSummary({ activities: acts, rooms: ROOMS, filters: filters() });
+  const previous = computeDashboardSummary({ activities: acts, rooms: ROOMS, filters: filters({ period: previousYearPeriod(filters().period) }) });
+  const rows = compareMonths(current, previous);
+  assert.equal(rows.length, 12);
+  assert.deepEqual(rows[2], { key: "2026-09", billed: 800, toBill: 0, unconfirmed: 0, total: 800, previous: 999 });
+  assert.deepEqual(rows[3], { key: "2026-10", billed: 0, toBill: 600, unconfirmed: 50, total: 650, previous: 0 });
+});
+
+test("listToBill: past, confirmed, unbilled activities, oldest first", () => {
+  const spectacle = listToBill([activity({ id: "s", date_end: "2026-10-03", distributions: [{ amount: 600 }] })], "2026-10-13");
+  assert.deepEqual(spectacle.map(r => [r.id, r.amount, r.daysSince]), [["s", 600, 10]]);
+  assert.deepEqual(listToBill([activity({ date_end: "2026-10-13", distributions: [{ amount: 600 }] })], "2026-10-13"), []);
+});
+
+test("billedStaffHours: hours of billed activities of the year, per job", () => {
+  const staff = [{ staff: [{ salary_id: "tech", hours: 4, overtime_hours: 1, count: 2 }] }];
+  const hours = billedStaffHours([activity({ billed_at: "2026-09-20", reservations: staff }), activity({ reservations: staff })], "2026-2027");
+  assert.deepEqual([...hours], [["tech", 10]]);
+});
+
+test("roomOccupancy, staffHoursByJob and analyzeActivities regroup the filtered figures", () => {
+  const staff = (hours: number) => [{ salary_id: "tech", hours, count: 2 }];
+  const acts = [
+    activity({ id: "a", state: "facturee", department: "Arts", distributions: [{ amount: 300 }], reservations: [{ room_name: "Salle A", slots: [slot("2026-09-10", "15:00", "20:00")], staff: staff(3) }] }),
+    activity({ id: "b", date_start: "2026-10-02", distributions: [{ amount: 100 }], reservations: [{ room_name: "Salle B", slots: [slot("2026-10-02", "09:00", "10:00")], staff: staff(1) }] }),
+    activity({ id: "c", state: "brouillon", date_start: "2026-10-03", distributions: [{ amount: 50 }] })
+  ];
+  const { activities } = computeDashboardSummary({ activities: acts, rooms: ROOMS, filters: filters() });
+  assert.deepEqual(roomOccupancy(activities), [
+    { key: "Salle A", day: 2, evening: 3 },
+    { key: "Salle B", day: 1, evening: 0 }
+  ]);
+  assert.deepEqual(staffHoursByJob(activities), [{ jobId: "tech", billed: 6, unbilled: 2 }]);
+
+  const byMonth = analyzeActivities(activities, "month");
+  assert.deepEqual(byMonth.rows, [
+    { key: "2026-09", activities: 1, hours: 5, eveningHours: 3, staffHours: 6, billed: 300, confirmed: 0, internalValue: 0 },
+    { key: "2026-10", activities: 2, hours: 1, eveningHours: 0, staffHours: 2, billed: 0, confirmed: 100, internalValue: 0 }
+  ]);
+  assert.deepEqual(byMonth.total, { key: "total", activities: 3, hours: 6, eveningHours: 3, staffHours: 8, billed: 300, confirmed: 100, internalValue: 0 });
+  assert.deepEqual(analyzeActivities(activities, "department").rows.map(r => r.key), ["Arts", NO_DEPARTMENT_KEY]);
+
+  // A room or moment filter keeps the matching share of the staff hours and revenue.
+  const evening = computeDashboardSummary({ activities: acts, rooms: ROOMS, filters: filters({ moment: "evening" }) }).activities;
+  assert.deepEqual(staffHoursByJob(evening), [{ jobId: "tech", billed: 3.6, unbilled: 0 }]);
+  assert.equal(analyzeActivities(evening, "month").total.billed, 180);
 });

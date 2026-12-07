@@ -1,6 +1,6 @@
 /**
  * AuthShell.tsx - Mise en page commune aux écrans d'avant l'application (connexion, chargement,
- * erreur) : à gauche, le même panneau marine que la barre latérale de l'app, avec le logo, pour
+ * erreur) : à gauche, le même panneau que la barre latérale de l'app, avec le logo, pour
  * que l'arrivée dans l'application se fasse sans changement de décor ; à droite, le contenu.
  */
 import React from "react";

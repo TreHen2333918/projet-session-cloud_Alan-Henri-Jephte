@@ -180,7 +180,17 @@ function writeLocalTheme(theme: string): void {
   }
 }
 
-export function createFirestoreAdapter(db: Firestore, user: SyncUser, hooks: CloudHooks): FirestoreCloudAdapter {
+/**
+ * `readOnly` is for members the rules don't let write (dashboard_only): the app still "saves" on its
+ * own (a migration at load, a change of period), and each of those writes would be refused. Only
+ * their own preferences are sent.
+ */
+export function createFirestoreAdapter(
+  db: Firestore,
+  user: SyncUser,
+  hooks: CloudHooks,
+  { readOnly = false }: { readOnly?: boolean } = {}
+): FirestoreCloudAdapter {
   // What the server is known to hold, as last written or received by this client.
   const syncedActivities = new Map<string, string>(); // activity id -> stableStringify(data)
   const activityMeta = new Map<string, ActivityMeta>();
@@ -380,6 +390,7 @@ export function createFirestoreAdapter(db: Firestore, user: SyncUser, hooks: Clo
   async function persist(state: any): Promise<void> {
     if (disposed) return;
     persistPrefs(state);
+    if (readOnly) return;
 
     const ops: ((b: WriteBatch) => void)[] = [];
     const reverts: (() => void)[] = [];
@@ -624,6 +635,7 @@ export function createFirestoreAdapter(db: Firestore, user: SyncUser, hooks: Clo
   }
 
   async function addActivityVersion(record: any): Promise<void> {
+    if (readOnly) return;
     const data = toFirestoreData({ ...record, author: user.email });
     assertStorable("Version d'activité", data);
     await track(setDoc(doc(db, VERSIONS, encodeDocId(String(record.versionId))), { ...data, createdAt: serverTimestamp() }));
@@ -640,6 +652,7 @@ export function createFirestoreAdapter(db: Firestore, user: SyncUser, hooks: Clo
   }
 
   async function pruneActivityVersions(activityId: string, maxVersions: number): Promise<void> {
+    if (readOnly) return;
     const snap = await getDocs(query(collection(db, VERSIONS), where("activityId", "==", activityId)));
     if (snap.size <= maxVersions) return;
     const sorted = [...snap.docs].sort((a, b) => new Date(a.data().timestamp).getTime() - new Date(b.data().timestamp).getTime());
@@ -647,6 +660,7 @@ export function createFirestoreAdapter(db: Firestore, user: SyncUser, hooks: Clo
   }
 
   async function clearAllActivityVersions(): Promise<void> {
+    if (readOnly) return;
     const snap = await getDocs(collection(db, VERSIONS));
     await deleteVersionDocs(snap.docs.map(d => d.id));
   }
@@ -660,10 +674,12 @@ export function createFirestoreAdapter(db: Firestore, user: SyncUser, hooks: Clo
   }
 
   async function saveReconDecision(decision: any): Promise<void> {
+    if (readOnly) return;
     await track(setDoc(doc(db, RECON, encodeDocId(decision.key)), { ...toFirestoreData(decision), author: user.email }));
   }
 
   async function deleteReconDecision(key: string): Promise<void> {
+    if (readOnly) return;
     await track(deleteDoc(doc(db, RECON, encodeDocId(key))));
   }
 

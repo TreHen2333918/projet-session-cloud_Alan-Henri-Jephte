@@ -1,5 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+// Inter Tight, the font of the design system (styles/_variables.scss), bundled locally.
+import "@fontsource-variable/inter-tight";
 import { AuthGate } from "./components/auth/AuthGate.tsx";
 import { logError } from "./utils/logger.ts";
 import { showToast } from "./utils/utils.ts";
