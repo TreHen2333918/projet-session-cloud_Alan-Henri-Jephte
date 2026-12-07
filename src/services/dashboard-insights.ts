@@ -25,7 +25,6 @@ import { NO_ROOM_KEY, reservationRoomKey, reservationRoomLabel } from "./calenda
 export { NO_ROOM_KEY };
 export const NO_DEPARTMENT_KEY = "__no_department__";
 export const NO_CATEGORY_KEY = "__no_category__";
-export const OTHER_ACCOUNTS_KEY = "__other_accounts__";
 export const DEFAULT_EVENING_START = "17:00";
 /** localStorage key of the evening threshold chosen on the dashboard (also used by the Excel export). */
 export const EVENING_START_PREF_KEY = "outil_marie_dashboard_evening";
@@ -458,13 +457,6 @@ export function computeDashboardSummary(input: DashboardInput): DashboardSummary
   };
 }
 
-/** The largest `max` accounts, the rest folded into one OTHER_ACCOUNTS_KEY row. */
-export function foldAccounts(rows: { key: string; revenue: number }[], max = 8): { key: string; revenue: number }[] {
-  if (rows.length <= max) return rows;
-  const rest = rows.slice(max).reduce((sum, r) => sum + r.revenue, 0);
-  return [...rows.slice(0, max), { key: OTHER_ACCOUNTS_KEY, revenue: round2(rest) }];
-}
-
 /** The evening threshold chosen on the dashboard, or the default. */
 export function readEveningStartPref(): string {
   try {
@@ -573,6 +565,11 @@ export function listToBill(activities: any[], today: string, revenue: (act: any)
     .sort((a, b) => a.dateEnd.localeCompare(b.dateEnd));
 }
 
+/** Regular and overtime hours of one staff line, for all its people. */
+function staffHours(s: any): number {
+  return ((s.hours || 0) + (s.overtime_hours || 0)) * (s.count !== undefined ? s.count : 1);
+}
+
 /** Staff hours (regular and overtime) of billed activities in a fiscal year, per job id. */
 export function billedStaffHours(activities: any[], fiscalYear: string): Map<string, number> {
   const hours = new Map<string, number>();
@@ -582,10 +579,101 @@ export function billedStaffHours(activities: any[], fiscalYear: string): Map<str
     (act.reservations || []).forEach((r: any) =>
       (r.staff || []).forEach((s: any) => {
         if (!s.salary_id) return;
-        const worked = ((s.hours || 0) + (s.overtime_hours || 0)) * (s.count !== undefined ? s.count : 1);
-        hours.set(s.salary_id, (hours.get(s.salary_id) || 0) + worked);
+        hours.set(s.salary_id, (hours.get(s.salary_id) || 0) + staffHours(s));
       })
     );
   });
   return hours;
+}
+
+/** Staff hours per job id, split by whether the activity is billed; busiest job first. */
+export function staffHoursByJob(figures: ActivityFigures[]) {
+  const jobs = new Map<string, { jobId: string; billed: number; unbilled: number }>();
+  figures.forEach(f =>
+    (f.act.reservations || []).forEach((r: any) =>
+      (r.staff || []).forEach((s: any) => {
+        if (!s.salary_id) return;
+        const job = jobs.get(s.salary_id) || { jobId: s.salary_id as string, billed: 0, unbilled: 0 };
+        job[f.billing === "billed" ? "billed" : "unbilled"] += staffHours(s) * f.share;
+        jobs.set(s.salary_id, job);
+      })
+    )
+  );
+  return [...jobs.values()]
+    .map(j => ({ ...j, billed: round2(j.billed), unbilled: round2(j.unbilled) }))
+    .filter(j => j.billed + j.unbilled > 0)
+    .sort((a, b) => b.billed + b.unbilled - (a.billed + a.unbilled) || a.jobId.localeCompare(b.jobId));
+}
+
+// ---------------------------------------------------------------------------
+// Room occupancy and the analysis table
+// ---------------------------------------------------------------------------
+
+/** Booked hours per room, split day/evening, busiest room first. */
+export function roomOccupancy(figures: ActivityFigures[]) {
+  const rooms = new Map<string, { key: string; day: number; evening: number }>();
+  figures.forEach(f =>
+    f.segments.forEach(s => {
+      if (!s.moment) return;
+      const room = rooms.get(s.roomKey) || { key: s.roomKey, day: 0, evening: 0 };
+      room[s.moment] += s.hours;
+      rooms.set(s.roomKey, room);
+    })
+  );
+  return [...rooms.values()]
+    .map(r => ({ ...r, day: round2(r.day), evening: round2(r.evening) }))
+    .filter(r => r.day + r.evening > 0)
+    .sort((a, b) => b.day + b.evening - (a.day + a.evening) || a.key.localeCompare(b.key, "fr"));
+}
+
+export type AnalysisGroup = "month" | "department" | "category";
+
+export interface AnalysisRow {
+  key: string;
+  activities: number;
+  hours: number;
+  eveningHours: number;
+  staffHours: number;
+  billed: number;
+  /** Confirmed but not billed yet. */
+  confirmed: number;
+  /** Value of the rooms lent free to internal clients. */
+  internalValue: number;
+}
+
+/** The cross table: one row per month, department or client category, with hours and money. */
+export function analyzeActivities(figures: ActivityFigures[], groupBy: AnalysisGroup): { rows: AnalysisRow[]; total: AnalysisRow } {
+  const empty = (key: string): AnalysisRow => ({ key, activities: 0, hours: 0, eveningHours: 0, staffHours: 0, billed: 0, confirmed: 0, internalValue: 0 });
+  const rows = new Map<string, AnalysisRow>();
+  const total = empty("total");
+
+  figures.forEach(f => {
+    const row = rows.get(f[groupBy]) || empty(f[groupBy]);
+    rows.set(row.key, row);
+    const evening = f.segments.reduce((sum, s) => sum + (s.moment === "evening" ? s.hours : 0), 0);
+    const staff = (f.act.reservations || []).flatMap((r: any) => r.staff || []).reduce((sum: number, s: any) => sum + staffHours(s), 0) * f.share;
+    [row, total].forEach(r => {
+      r.activities += 1;
+      r.hours += f.hours;
+      r.eveningHours += evening;
+      r.staffHours += staff;
+      if (f.billing === "billed") r.billed += f.revenue;
+      else if (f.billing === "to_bill") r.confirmed += f.revenue;
+      r.internalValue += f.internalFreeValue;
+    });
+  });
+
+  const tidy = (r: AnalysisRow): AnalysisRow => ({
+    ...r,
+    hours: round2(r.hours),
+    eveningHours: round2(r.eveningHours),
+    staffHours: round2(r.staffHours),
+    billed: round2(r.billed),
+    confirmed: round2(r.confirmed),
+    internalValue: round2(r.internalValue)
+  });
+  const sorted = [...rows.values()].map(tidy);
+  if (groupBy === "month") sorted.sort((a, b) => a.key.localeCompare(b.key));
+  else sorted.sort((a, b) => b.billed + b.confirmed - (a.billed + a.confirmed) || b.hours - a.hours || a.key.localeCompare(b.key, "fr"));
+  return { rows: sorted, total: tidy(total) };
 }

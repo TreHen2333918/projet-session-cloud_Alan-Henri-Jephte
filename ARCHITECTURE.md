@@ -148,12 +148,8 @@ Le modèle « un seul objet `appState` » n'a pas changé. Seule la persistance 
   testé. Il calcule les heures par créneau, le jour ou le soir, les statuts de
   facturation, la catégorie de client, les filtres et les regroupements.
   L'affichage est dans [dashboard-view.tsx](src/components/dashboard-view.tsx)
-  (filtres, barres segmentées, barres horizontales avec vue en tableau, sans
-  Chart.js), et ses styles dans
-  [styles/_dashboard-insights.scss](styles/_dashboard-insights.scss). Les
-  couleurs des graphiques sont les variables `--chart-*` de
-  [styles/_variables.scss](styles/_variables.scss), vérifiées en thème clair
-  et sombre.
+  (filtres, chiffres clés, graphiques Chart.js, tableaux), et ses styles dans
+  [styles/_dashboard-insights.scss](styles/_dashboard-insights.scss).
 - **Exports** : [excel-export.ts](src/services/excel-export.ts) réutilise
   `activityFigures()` du tableau de bord pour les nouvelles colonnes et les
   feuilles « PAR MOIS » et « PAR CATÉGORIE ». Les deux affichent donc les

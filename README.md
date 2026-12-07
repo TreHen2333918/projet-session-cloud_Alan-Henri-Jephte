@@ -83,17 +83,18 @@ responsable.
 
 Le tableau de bord (Alt+1) donne les chiffres de gestion sans passer par Excel.
 
-- **Filtres**, sur une seule ligne :
-  - période : les trimestres choisis en haut de l'écran, un mois ou des dates ;
-  - jour ou soir (le soir commence à 17 h par défaut, réglable) ;
-  - département, catégorie de client et salle.
-- **Heures facturées et non facturées** : les heures non facturées se
-  répartissent en « À facturer », « Non confirmées » et « Sans frais ».
-- **Jour ou soir** : les heures réservées de jour et de soir.
-- **Répartition** en barres horizontales, mesurée en heures, en activités ou
-  en revenus : par mois, par département, par catégorie de client, par salle,
-  et revenus par compte du grand livre. Chaque graphique peut aussi s'afficher
-  en tableau.
+- **Filtres** : période (les trimestres choisis en haut de l'écran, un mois ou
+  des dates), catégorie de client, département, salle, jour ou soir (le soir
+  commence à 17 h par défaut, réglable).
+- **Chiffres clés** : revenus facturés, revenus confirmés, montant à facturer,
+  heures de salle et valeur des salles prêtées aux services internes.
+- **À traiter** : activités à facturer, brouillons, soumissions en attente et
+  écarts avec le grand livre.
+- **Graphiques** : revenus par mois comparés à l'année précédente, occupation
+  des salles (jour et soir), départements et heures du personnel facturées ou
+  non. Cliquer sur un mois, une salle ou un département filtre la page.
+- **À facturer** : les activités passées sans facture, toutes périodes.
+- **Analyse** : un tableau par mois, département ou catégorie de client.
 - **Personnel** : temps et montants par poste et par employé.
 
 Les définitions retenues (heures comptées, seuil du soir, statuts de

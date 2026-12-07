@@ -1,92 +1,61 @@
 @use "mixins" as *;
 
-/* Management dashboard (src/components/dashboard-view.tsx). Chart colours come from the --chart-*
-   tokens in _variables.scss, validated with the dataviz checker (colour-blind separation and
-   contrast) on --bg-card in both themes. */
+/* Management dashboard (src/components/dashboard-view.tsx). The charts are Chart.js canvases, coloured
+   by PALETTE in that file. */
 
 .dashboard {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   min-width: 0;
 }
 
-/* Four headline figures on one row from about 1100px wide. */
-.dashboard .stats-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(12.5rem, 100%), 1fr));
+.dash-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+
+  .stat-card {
+    padding: 20px;
+  }
+
+  /* Five cards share the row. */
+  .stat-value {
+    font-size: 28px;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* ---------------------------------------------------------------- Filters */
 .dash-filters {
   @include card-surface;
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px 20px;
-}
-
-.dash-filter-row {
-  display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 12px 20px;
+  gap: 12px 16px;
+  padding: 16px 20px;
 }
 
 .dash-field {
   display: flex;
+  flex: 1 1 10rem;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
+.dash-field:has(#dash-moment),
+.dash-field:has(#dash-evening) {
+  flex-basis: 7.5rem;
+}
+
 .dash-field-label {
-  font-size: 0.8rem;
+  font-size: 12px;
   font-weight: 400;
-  color: var(--text-secondary);
-}
-
-.dash-segmented {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  background-color: var(--bg-main);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-}
-
-.dash-segment {
-  min-height: 32px;
-  padding: 0 12px;
-  font-family: var(--font-sans);
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition:
-    color var(--dur-micro) var(--ease-out),
-    background-color var(--dur-micro) var(--ease-out);
-
-  &:hover {
-    color: var(--text-primary);
-  }
-
-  &[aria-pressed="true"] {
-    color: var(--on-action);
-    background-color: var(--action-bg);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
-  }
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
 }
 
 .dash-select {
-  width: 14rem;
+  width: 100%;
   max-width: 100%;
   height: 40px;
   padding: 0 12px;
@@ -99,7 +68,7 @@
   cursor: pointer;
 
   &:hover {
-    border-color: var(--chart-axis);
+    border-color: var(--ds-lilac-border);
   }
 
   &:focus-visible {
@@ -108,47 +77,92 @@
   }
 }
 
-.dash-date {
-  width: 11rem;
-  cursor: text;
+#dashboard-employee-select {
+  width: 14rem;
 }
 
-#dash-evening {
-  width: 7rem;
+.dash-reset {
+  margin-left: auto;
 }
 
-.dash-reset,
-.dash-more {
-  min-height: 40px;
-  padding: 0 4px;
+.dash-filters-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ---------------------------------------------------------------- Panels */
+
+/* Panels size to their content rather than to the fixed chart height. */
+.dash-panel {
+  min-width: 0;
+  min-height: 0;
+  scroll-margin-top: 16px;
+
+  .chart-header {
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-start;
+  }
+
+  .chart-empty {
+    min-height: 120px;
+  }
+}
+
+.dash-panel-subtitle {
+  max-width: 70ch;
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.dash-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .dash-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Two- or three-way switch (chart measure, table grouping). */
+.dash-segmented {
+  display: inline-flex;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.dash-segment {
+  padding: 6px 12px;
   font-family: var(--font-sans);
-  font-size: 0.85rem;
+  font-size: 13px;
   font-weight: 400;
-  color: var(--link);
-  background: none;
+  color: var(--text-secondary);
+  background: transparent;
   border: none;
   cursor: pointer;
 
-  &:hover {
-    text-decoration: underline;
+  & + & {
+    border-left: 1px solid var(--border-color);
+  }
+
+  &:hover,
+  &[aria-pressed="true"] {
+    color: var(--ds-indigo-text);
+    background-color: var(--primary-light);
   }
 
   &:focus-visible {
     outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-    border-radius: 4px;
+    outline-offset: -2px;
   }
-}
-
-.dash-more {
-  align-self: flex-start;
-  min-height: 36px;
-}
-
-.dash-scope {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--text-secondary);
 }
 
 /* ---------------------------------------------------------------- Cards */
@@ -182,64 +196,11 @@
   color: var(--text-primary);
 }
 
-.dash-card-meta {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-.dash-card-note {
-  margin: 0;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
 .dash-empty {
   margin: 0;
   padding: 8px 0;
   font-size: 0.9rem;
   color: var(--text-muted);
-}
-
-.dash-empty-state {
-  align-items: center;
-  padding: 32px 24px;
-  text-align: center;
-
-  p {
-    margin: 0;
-    color: var(--text-secondary);
-  }
-}
-
-.dash-view-toggle {
-  min-height: 32px;
-  padding: 0 12px;
-  font-family: var(--font-sans);
-  font-size: 0.8rem;
-  font-weight: 400;
-  color: var(--text-secondary);
-  background: none;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition:
-    color var(--dur-micro) var(--ease-out),
-    background-color var(--dur-micro) var(--ease-out);
-
-  &:hover {
-    color: var(--text-primary);
-  }
-
-  &[aria-pressed="true"] {
-    color: var(--link);
-    background-color: var(--primary-light);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
 }
 
 .dash-section-header {
@@ -264,333 +225,6 @@
   margin: 0;
   font-size: 0.85rem;
   color: var(--text-secondary);
-}
-
-/* ---------------------------------------------------------------- Split bars (one whole, its parts) */
-.dash-split-grid,
-.dash-breakdown-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.dash-breakdown-grid {
-  align-items: start;
-}
-
-.dash-breakdown-grid > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-
-.dash-split-bar {
-  display: flex;
-  gap: 2px;
-  height: 8px;
-  overflow: hidden;
-  border-radius: var(--radius-full);
-}
-
-.dash-split-bar-empty {
-  background-color: var(--border-color);
-}
-
-.dash-split-part {
-  min-width: 2px;
-}
-
-.dash-swatch {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
-
-.dash-swatch-billed {
-  background-color: var(--chart-billed);
-}
-
-.dash-swatch-to-bill {
-  background-color: var(--chart-to-bill);
-}
-
-.dash-swatch-unconfirmed {
-  background-color: var(--chart-unconfirmed);
-}
-
-.dash-swatch-free {
-  background-color: var(--chart-free);
-}
-
-.dash-swatch-day {
-  background-color: var(--chart-day);
-}
-
-.dash-swatch-evening {
-  background-color: var(--chart-evening);
-}
-
-.dash-swatch-none {
-  background: none;
-}
-
-.dash-split-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dash-split-group > .dash-split-list {
-  margin-top: 8px;
-}
-
-.dash-split-row {
-  display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto 7rem;
-  align-items: center;
-  gap: 12px;
-  font-size: 0.9rem;
-  color: var(--text-primary);
-}
-
-.dash-split-row-nested {
-  padding-left: 20px;
-}
-
-.dash-split-row-total .dash-split-name {
-  font-weight: 400;
-}
-
-.dash-split-hours {
-  font-weight: 400;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.dash-split-count {
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------------------------------------------------------------- Horizontal bars */
-.dash-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  container-type: inline-size;
-}
-
-.dash-bar-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(7rem, 36%) minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  min-height: 36px;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-
-  &:hover {
-    background-color: var(--bg-main);
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus-visible {
-    background-color: var(--bg-main);
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
-  }
-}
-
-.dash-bar-label {
-  overflow: hidden;
-  font-size: 0.85rem;
-  color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dash-bar-track {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  height: 24px;
-  border-left: 1px solid var(--chart-axis);
-}
-
-/* Bar length = share of the largest value; 5.5rem stays free for the value at the tip. */
-.dash-bar {
-  flex: none;
-  width: calc(var(--ratio, 0) * (100% - 5.5rem));
-  height: 14px;
-  background-color: var(--chart-bar);
-  border-radius: 0 4px 4px 0;
-}
-
-.dash-bar-row:hover .dash-bar,
-.dash-bar-row:focus-visible .dash-bar {
-  opacity: 0.82;
-}
-
-.dash-bar-value {
-  font-size: 0.82rem;
-  font-weight: 400;
-  color: var(--text-primary);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.dash-tooltip {
-  position: absolute;
-  top: calc(100% + 2px);
-  left: 38%;
-  z-index: 5;
-  display: flex;
-  gap: 12px;
-  padding: 8px 12px;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  pointer-events: none;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
-
-  strong {
-    font-weight: 400;
-    color: var(--text-primary);
-  }
-}
-
-/* A narrow card: the name on its own line, the bar under it. */
-@container (max-width: 24rem) {
-  .dash-bar-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-
-  .dash-tooltip {
-    left: 6px;
-  }
-}
-
-/* Bars that filter the dashboard */
-.dash-bar-row-link {
-  cursor: pointer;
-
-  &[aria-pressed="true"] {
-    background-color: var(--primary-light);
-  }
-}
-
-/* ---------------------------------------------------------------- Revenue per month, with last year */
-.dash-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-
-  li {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-}
-
-.dash-swatch-previous {
-  width: 2px;
-  height: 14px;
-  border-radius: 0;
-  background-color: var(--chart-previous);
-}
-
-.dash-compare {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  container-type: inline-size;
-}
-
-.dash-compare-row {
-  display: grid;
-  grid-template-columns: 8.5rem minmax(0, 1fr) 8.5rem;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 4px 8px;
-  text-align: left;
-  color: inherit;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-
-  &:hover {
-    background-color: var(--bg-main);
-  }
-
-  &[aria-pressed="true"] {
-    background-color: var(--primary-light);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
-  }
-}
-
-.dash-compare-track {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 24px;
-  border-left: 1px solid var(--chart-axis);
-}
-
-.dash-compare-part {
-  flex: none;
-  height: 14px;
-}
-
-.dash-compare-mark {
-  position: absolute;
-  inset-block: 1px;
-  width: 2px;
-  margin-left: -1px;
-  background-color: var(--chart-previous);
-}
-
-.dash-compare-values {
-  text-align: right;
-}
-
-/* A narrow card: name and amounts on one line, the bar under them. */
-@container (max-width: 34rem) {
-  .dash-compare-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 12px;
-  }
-
-  .dash-compare-track {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
 }
 
 /* ---------------------------------------------------------------- Tables */
@@ -673,10 +307,25 @@
     font-variant-numeric: tabular-nums;
   }
 
+  tbody td:not(.dash-ellipsis, .dash-table-empty) {
+    white-space: nowrap;
+  }
+
   tbody tr:last-child th,
   tbody tr:last-child td {
     border-bottom: none;
   }
+
+  tfoot td {
+    color: var(--text-primary);
+    border-top: 1px solid var(--border-color);
+    border-bottom: none;
+  }
+}
+
+.dash-analysis-table th,
+.dash-analysis-table td {
+  white-space: nowrap;
 }
 
 .dash-table-empty {
@@ -740,69 +389,27 @@
 }
 
 /* ---------------------------------------------------------------- Small screens and touch */
-@media (max-width: 59.99rem) {
-  .dash-split-grid,
-  .dash-breakdown-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dash-filter-row .dash-field {
-    flex: 1 1 12rem;
-  }
-
-  .dash-segmented {
-    display: flex;
-  }
-
-  .dash-segment {
-    flex: 1 1 0;
-    padding: 0 8px;
-  }
-
-  .dash-select,
-  .dash-date,
-  #dash-evening {
-    width: 100%;
-  }
-}
-
 @media (max-width: 39.99rem) {
   .dash-filters,
   .dash-card {
     padding: 16px;
   }
 
-  .dash-split-row {
-    grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  .dash-field,
+  .dash-field:has(#dash-moment),
+  .dash-field:has(#dash-evening) {
+    flex-basis: 8rem;
   }
 
-  /* Two selects per line; the period and moment switches keep a line each. */
-  .dash-filter-row .dash-field {
-    flex: 1 1 9rem;
-  }
-
-  .dash-filter-row .dash-field:has(.dash-segmented) {
+  .dash-field:has(#dash-month),
+  .dash-reset {
     flex-basis: 100%;
   }
 }
 
 @media (pointer: coarse) {
   .dash-segment,
-  .dash-select,
-  .dash-reset,
-  .dash-more,
-  .dash-view-toggle {
+  .dash-select {
     min-height: 44px;
-  }
-
-  .dash-bar-row {
-    min-height: 44px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dash-segment,
-  .dash-view-toggle {
-    transition: none;
   }
 }

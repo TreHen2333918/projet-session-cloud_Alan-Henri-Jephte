@@ -83,15 +83,6 @@
   --overlay: rgba(6, 27, 49, 0.45);
 
   /* Dashboard charts: indigo for money already in, lighter tints for what is still to come. */
-  --chart-bar: var(--ds-indigo);
-  --chart-axis: #c9d5e3;
-  --chart-billed: #533afd;
-  --chart-to-bill: #9d8cff;
-  --chart-unconfirmed: #cfd2fa;
-  --chart-free: #b3c0d1;
-  --chart-previous: var(--ds-ink);
-  --chart-day: #9d8cff;
-  --chart-evening: #182659;
 
   --dur-micro: 120ms;
   --dur-short: 200ms;
@@ -133,12 +124,4 @@
   --focus-ring: #8b9dff;
   --overlay: rgba(0, 0, 0, 0.65);
 
-  --chart-bar: #8b9dff;
-  --chart-axis: #31445f;
-  --chart-billed: #8b9dff;
-  --chart-to-bill: #5f4ff0;
-  --chart-unconfirmed: #3d3f8f;
-  --chart-free: #5b6c85;
-  --chart-day: #6a5af5;
-  --chart-evening: #c4c8ff;
 }
