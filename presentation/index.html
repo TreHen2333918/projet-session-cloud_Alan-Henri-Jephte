@@ -117,6 +117,8 @@ html.js .js-only { display: inline-flex !important; }
 .hl--tr .hl-n { left: auto; right: -2px; }
 .hl--l .hl-n { left: auto; right: 100%; bottom: auto; top: -2px; }
 .hl--r .hl-n { left: 100%; bottom: auto; top: -2px; }
+.hl--bl .hl-n { bottom: auto; top: 100%; }
+.hl--br .hl-n { left: auto; right: -2px; bottom: auto; top: 100%; }
 .keys { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(1.2 * var(--u)); }
 .keys li { display: grid; grid-template-columns: calc(2.1 * var(--u)) minmax(0, 1fr); gap: calc(1 * var(--u)); align-items: start; max-width: 36ch; }
 .keys .k { width: calc(2.1 * var(--u)); height: calc(2.1 * var(--u)); display: grid; place-items: center; background: var(--color-ink); color: var(--color-accent-ink); font: 500 calc(1.1 * var(--u)) / 1 var(--font-outlier); }
@@ -423,7 +425,7 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
           <tr class="rv" style="--d: 2"><td class="n">01</td><td class="t">Accès en même temps</td><td>Application hébergée, un compte par personne</td><td class="r"><a href="#s4">04</a></td></tr>
           <tr class="rv" style="--d: 3"><td class="n">02</td><td class="t">Téléphone</td><td>Écrans adaptés au mobile</td><td class="r"><a href="#s5">05</a></td></tr>
           <tr class="rv" style="--d: 4"><td class="n">03</td><td class="t">Calendrier par salle</td><td>Filtre d’une ou de plusieurs salles</td><td class="r"><a href="#s6">06</a></td></tr>
-          <tr class="rv" style="--d: 5"><td class="n">04</td><td class="t">Tableau de bord</td><td>Facturation, jour ou soir, répartitions</td><td class="r"><a href="#s7">07</a></td></tr>
+          <tr class="rv" style="--d: 5"><td class="n">04</td><td class="t">Tableau de bord</td><td>Revenus, heures de salle, jour ou soir, analyses</td><td class="r"><a href="#s7">07</a></td></tr>
           <tr class="rv" style="--d: 6"><td class="n">05</td><td class="t">Exports</td><td>Six colonnes et deux feuilles de plus</td><td class="r"><a href="#s8">08</a></td></tr>
           <tr class="rv" style="--d: 7"><td class="n">06</td><td class="t">Pièces jointes partagées</td><td>Fichiers rangés dans Supabase Storage</td><td class="r"><a href="#s9">09</a></td></tr>
         </tbody>
@@ -448,7 +450,7 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
       <div class="stack">
         <h2 id="t4" class="rv" style="--d: 0">Un compte par personne</h2>
         <ol class="keys rv" style="--d: 2">
-          <li><span class="k">1</span><p>Les comptes sont créés par la coordination : aucune inscription publique.</p></li>
+          <li><span class="k">1</span><p>La coordination crée le compte et donne le rôle : accès complet, ou tableau de bord seulement.</p></li>
           <li><span class="k">2</span><p>Mot de passe oublié : un lien arrive par courriel.</p></li>
           <li><span class="k">3</span><p>Rester connecté sur son ordinateur, au choix.</p></li>
         </ol>
@@ -457,9 +459,9 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
       <figure class="fig rv" style="--d: 1" data-kind="product">
         <div class="shot">
           <img src="assets/connexion-ordinateur.png" width="2880" height="1800" alt="Écran de connexion : adresse courriel, mot de passe, lien Mot de passe oublié, case Rester connecté et bouton Se connecter." decoding="async">
-          <span class="hl" style="--x: 53.13%; --y: 64.38%; --w: 24.78%; --h: 6.22%; --d: 0" aria-hidden="true"><span class="hl-n">1</span></span>
-          <span class="hl hl--l" style="--x: 67.32%; --y: 39.27%; --w: 10.6%; --h: 3.67%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
-          <span class="hl hl--r" style="--x: 53.19%; --y: 49.15%; --w: 19.12%; --h: 3.78%; --d: 2" aria-hidden="true"><span class="hl-n">3</span></span>
+          <span class="hl" style="--x: 53.13%; --y: 64.4%; --w: 24.02%; --h: 6%; --d: 0" aria-hidden="true"><span class="hl-n">1</span></span>
+          <span class="hl hl--l" style="--x: 67.88%; --y: 39.4%; --w: 10.04%; --h: 3.44%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
+          <span class="hl hl--r" style="--x: 53.19%; --y: 49.12%; --w: 17.96%; --h: 3.67%; --d: 2" aria-hidden="true"><span class="hl-n">3</span></span>
         </div>
         <figcaption>Écran de connexion, version en ligne.</figcaption>
       </figure>
@@ -471,7 +473,7 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
     </footer>
   </div></div>
   <template class="notes" data-time="45 s">
-    <p>Chaque personne a son propre compte, créé par la coordination : il n’y a pas d’inscription publique.</p>
+    <p>Chaque personne a son propre compte, créé par la coordination : il n’y a pas d’inscription publique. La coordination donne aussi un rôle : accès complet, ou tableau de bord seulement, en lecture. Un compte sans rôle ne voit rien.</p>
     <p>Le mot de passe oublié se règle par courriel. Une fois connecté, tout le monde voit les mêmes activités, et une modification apparaît chez les autres sans recharger la page.</p>
   </template>
 </section>
@@ -497,7 +499,7 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
           <figcaption>Calendrier, vue liste</figcaption>
         </figure>
         <figure class="fig rv" style="--d: 4" data-kind="product">
-          <div class="frame"><img src="assets/tableau-de-bord-telephone.png" width="780" height="1688" alt="Tableau de bord sur téléphone : heures facturées et non facturées, puis jour ou soir." decoding="async"></div>
+          <div class="frame"><img src="assets/tableau-de-bord-telephone.png" width="780" height="1688" alt="Tableau de bord sur téléphone : revenus facturés, revenus confirmés, à facturer et heures de salle réservées." decoding="async"></div>
           <div class="dim dx" style="--d: 7"><span>390 px</span></div>
           <figcaption>Tableau de bord</figcaption>
         </figure>
@@ -531,10 +533,10 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
       <figure class="fig rv" style="--d: 1" data-kind="product">
         <div class="shot">
           <img src="assets/calendrier-salle.png" width="1960" height="1620" alt="Calendrier de décembre 2026 filtré sur la Salle François-Brassard : le concert de Noël le 11 et le spectacle de danse le 18." decoding="async">
-          <span class="hl hl--tr" style="--x: 28.31%; --y: 22.1%; --w: 24.95%; --h: 5.19%; --d: 0" aria-hidden="true"><span class="hl-n">1</span></span>
-          <span class="hl hl--tr" style="--x: 70.92%; --y: 66.67%; --w: 12.86%; --h: 3.33%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
-          <span class="hl hl--tr" style="--x: 70.92%; --y: 78.77%; --w: 12.86%; --h: 3.33%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
-          <span class="hl hl--l" style="--x: 70.98%; --y: 11.6%; --w: 27.09%; --h: 5.31%; --d: 2" aria-hidden="true"><span class="hl-n">3</span></span>
+          <span class="hl hl--tr" style="--x: 27.89%; --y: 22.1%; --w: 24.9%; --h: 5.19%; --d: 0" aria-hidden="true"><span class="hl-n">1</span></span>
+          <span class="hl hl--tr" style="--x: 70.92%; --y: 66.54%; --w: 12.86%; --h: 3.21%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
+          <span class="hl hl--tr" style="--x: 70.92%; --y: 78.64%; --w: 12.86%; --h: 3.21%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
+          <span class="hl hl--l" style="--x: 72.51%; --y: 11.6%; --w: 25.55%; --h: 5.31%; --d: 2" aria-hidden="true"><span class="hl-n">3</span></span>
         </div>
         <figcaption>Décembre 2026, filtré sur la Salle François-Brassard. Données de démonstration.</figcaption>
       </figure>
@@ -556,30 +558,31 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
   <div class="sheet"><div class="plate">
     <div class="body cols" style="--a: 7fr; --b: 13fr">
       <div class="stack">
-        <h2 id="t7" class="rv" style="--d: 0">Le tableau de bord, en heures</h2>
+        <h2 id="t7" class="rv" style="--d: 0">Le tableau de bord de gestion</h2>
         <ol class="keys rv" style="--d: 2">
-          <li><span class="k">1</span><p>Facturées, à facturer, non confirmées, sans frais.</p></li>
-          <li><span class="k">2</span><p>Jour ou soir, le soir commençant à 17 h.</p></li>
-          <li><span class="k">3</span><p>Par salle, mois, département, catégorie de client et compte.</p></li>
+          <li><span class="k">1</span><p>Filtres : période, catégorie de client, département, salle, jour ou soir.</p></li>
+          <li><span class="k">2</span><p>Revenus facturés, confirmés et à facturer.</p></li>
+          <li><span class="k">3</span><p>Heures de salle réservées, et la part du soir (à partir de 17 h).</p></li>
         </ol>
-        <p class="note rv" style="--d: 4">Tout se mesure aussi en nombre d’activités ou en revenus.</p>
+        <p class="note rv" style="--d: 4">Plus bas : revenus par mois comparés à l’année précédente, liste « À facturer », analyse par mois, département ou catégorie, heures du personnel.</p>
       </div>
       <div class="stack">
         <figure class="fig rv" style="--d: 1" data-kind="product">
           <div class="shot">
-            <img src="assets/tableau-de-bord-facturation.png" width="2232" height="596" alt="Heures facturées et non facturées : 27 h facturées, 34,5 h non facturées. Jour ou soir : 43 h de jour, 18,5 h de soir." decoding="async">
-            <span class="hl hl--r" style="--x: 1.7%; --y: 29.18%; --w: 45.7%; --h: 48.29%; --d: 0" aria-hidden="true"><span class="hl-n">1</span></span>
-            <span class="hl hl--l" style="--x: 87.23%; --y: 7.55%; --w: 11.07%; --h: 9.73%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
+            <img src="assets/tableau-de-bord-indicateurs.png" width="2280" height="682" alt="Filtres du tableau de bord, puis les indicateurs : 4 850 $ facturés, 5 150 $ confirmés, 1 550 $ à facturer, 61,5 h de salle dont 30 % en soirée." decoding="async">
+            <span class="hl hl--br" style="--x: 1.4%; --y: 0.88%; --w: 97.19%; --h: 25.52%; --d: 0" aria-hidden="true"><span class="hl-n">1</span></span>
+            <span class="hl hl--tr" style="--x: 0.61%; --y: 33.13%; --w: 59.05%; --h: 64.79%; --d: 1" aria-hidden="true"><span class="hl-n">2</span></span>
+            <span class="hl hl--tr" style="--x: 60.19%; --y: 33.13%; --w: 19.33%; --h: 64.79%; --d: 2" aria-hidden="true"><span class="hl-n">3</span></span>
           </div>
         </figure>
-        <div class="cols" style="--a: 14fr; --b: 6fr">
+        <div class="cols" style="--a: 11fr; --b: 9fr">
           <figure class="fig rv" style="--d: 2" data-kind="product">
             <div class="shot">
-              <img src="assets/tableau-de-bord-salles.png" width="1096" height="624" alt="Répartition des heures par salle, de la Salle François-Brassard à la Cafétéria." decoding="async">
-              <span class="hl hl--r" style="--x: 3.47%; --y: 6.57%; --w: 13.54%; --h: 10.57%; --d: 2" aria-hidden="true"><span class="hl-n">3</span></span>
+              <img src="assets/tableau-de-bord-salles.png" width="1100" height="810" alt="Occupation des salles en heures, jour et soir, de la Salle François-Brassard à la Cafétéria." decoding="async">
+              <span class="hl hl--tr" style="--x: 5.6%; --y: 87%; --w: 32.2%; --h: 5%; --d: 3" aria-hidden="true"><span class="hl-n">3</span></span>
             </div>
           </figure>
-          <p class="note rv" style="--d: 3">Année 2026-2027, données de démonstration.</p>
+          <p class="note rv" style="--d: 3">Occupation des salles, jour et soir. Année 2026-2027, données de démonstration.</p>
         </div>
       </div>
     </div>
@@ -590,8 +593,9 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
     </footer>
   </div></div>
   <template class="notes" data-time="1 min 15">
-    <p>Le tableau de bord répond à trois questions : combien d’heures sont facturées ou restent à facturer, quelle part se passe le soir (à partir de 17 h), et comment les heures se répartissent par salle, par mois, par département, par catégorie de client ou par compte.</p>
-    <p>Un sélecteur permet de tout mesurer en nombre d’activités ou en revenus.</p>
+    <p>En haut, les filtres : période, catégorie de client, département, salle, jour ou soir. Ils s’appliquent à tout le tableau de bord.</p>
+    <p>Ensuite, les indicateurs : revenus facturés, revenus confirmés pas encore facturés, montant à facturer, heures de salle réservées avec la part du soir, à partir de 17 h. Chaque indicateur mène à la liste des activités concernées.</p>
+    <p>Plus bas : les revenus par mois comparés à l’année précédente, l’occupation des salles jour et soir, la liste « À facturer », une analyse par mois, département ou catégorie de client, et les heures du personnel.</p>
   </template>
 </section>
 
@@ -603,10 +607,10 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
       <div class="cols center-self" style="--a: 21fr; --b: 19fr">
         <figure class="fig rv" style="--d: 1" data-kind="product">
           <div class="shot">
-            <img src="assets/export-colonnes.png" width="1528" height="652" alt="Choix des colonnes de l’export Excel, dont Catégorie de client, Mois, Heures de début et de fin, Heures réservées, Jour ou soir et Facturation." decoding="async">
-            <span class="hl" style="--x: 1.57%; --y: 75%; --w: 18.85%; --h: 18.71%; --d: 0" aria-hidden="true"></span>
-            <span class="hl" style="--x: 33.86%; --y: 75%; --w: 29.73%; --h: 21.47%; --d: 1" aria-hidden="true"></span>
-            <span class="hl" style="--x: 66.14%; --y: 67.02%; --w: 32.19%; --h: 15.95%; --d: 2" aria-hidden="true"></span>
+            <img src="assets/export-colonnes.png" width="1528" height="634" alt="Choix des colonnes de l’export Excel, dont Catégorie de client, Mois, Heures de début et de fin, Heures réservées, Jour ou soir et Facturation." decoding="async">
+            <span class="hl" style="--x: 1.57%; --y: 75.65%; --w: 17.59%; --h: 18.61%; --d: 0" aria-hidden="true"></span>
+            <span class="hl" style="--x: 33.86%; --y: 75.65%; --w: 31.84%; --h: 20.82%; --d: 1" aria-hidden="true"></span>
+            <span class="hl" style="--x: 66.14%; --y: 67.44%; --w: 29.14%; --h: 16.41%; --d: 2" aria-hidden="true"></span>
           </div>
           <figcaption>Encadrées : les six nouvelles colonnes.</figcaption>
         </figure>
@@ -746,6 +750,7 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
             <li><code>activityVersions</code><span class="label">Historique</span></li>
             <li><code>reconDecisions</code><span class="label">Rapprochement GL</span></li>
             <li><code>users</code><span class="label">Préférences</span></li>
+            <li><code>members</code><span class="label">Rôle de chaque personne</span></li>
           </ul>
         </div>
         <div>
@@ -784,7 +789,7 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
   </div></div>
   <template class="notes" data-time="1 min 30, console en direct">
     <p>Ouvrir la console Firebase avec le bouton (compte de l’équipe déjà connecté dans le navigateur).</p>
-    <p>Montrer la collection activities : un document par activité, puis ses champs. Le champ _meta garde qui a modifié l’activité et quand. Montrer aussi config, qui contient les salles, les tarifs et les comptes.</p>
+    <p>Montrer la collection activities : un document par activité, puis ses champs. Le champ _meta garde qui a modifié l’activité et quand. Montrer aussi config, qui contient les salles, les tarifs et les comptes, et members, qui donne le rôle de chaque personne : accès complet ou tableau de bord seulement.</p>
     <p>Si la console n’est pas accessible, cette planche montre le même découpage.</p>
   </template>
 </section>
@@ -796,9 +801,9 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
       <h2 id="t11" class="rv" style="--d: 0">Qui peut lire quoi</h2>
       <div class="cols center-self" style="--a: 13fr; --b: 7fr">
         <ol class="layers">
-          <li class="rv" style="--d: 1"><span class="n">01</span><span class="t">Connexion</span><span>Comptes créés par la coordination.</span></li>
-          <li class="rv" style="--d: 2"><span class="n">02</span><span class="t">Base Firestore</span><span>Lecture et écriture réservées à l’équipe.</span></li>
-          <li class="rv" style="--d: 3"><span class="n">03</span><span class="t">Pièces jointes</span><span>Espace privé, sans lien public.</span></li>
+          <li class="rv" style="--d: 1"><span class="n">01</span><span class="t">Connexion</span><span>Compte et rôle donnés par la coordination.</span></li>
+          <li class="rv" style="--d: 2"><span class="n">02</span><span class="t">Base Firestore</span><span>Accès complet, ou tableau de bord en lecture seule.</span></li>
+          <li class="rv" style="--d: 3"><span class="n">03</span><span class="t">Pièces jointes</span><span>Espace privé, réservé aux accès complets.</span></li>
           <li class="rv" style="--d: 4"><span class="n">04</span><span class="t">Sur le poste</span><span>Copie de travail effacée à la déconnexion.</span></li>
         </ol>
         <div class="law rv" style="--d: 5">
@@ -814,7 +819,7 @@ html.js.deck .progress { display: block; position: fixed; z-index: var(--z-stick
     </footer>
   </div></div>
   <template class="notes" data-time="1 min">
-    <p>Seuls les comptes créés par la coordination se connectent ; les règles de la base refusent tout le reste. Les pièces jointes sont dans un espace privé, sans lien public : Supabase vérifie la connexion Firebase de la personne.</p>
+    <p>Seuls les comptes créés par la coordination se connectent, et chacun a un rôle : accès complet, ou tableau de bord seulement, en lecture. Un compte sans rôle ne voit rien, et personne ne peut se donner un rôle depuis l’application. Les pièces jointes sont dans un espace privé, sans lien public : Supabase vérifie la connexion Firebase de la personne et n’ouvre les fichiers qu’aux accès complets.</p>
     <p>Loi 25 : les données sont au Canada, mais hors Québec. Le Cégep doit donc faire une évaluation des facteurs relatifs à la vie privée avant la mise en service, avec sa personne responsable de la protection des renseignements personnels.</p>
     <p>Je laisse Jephté vous montrer l’application.</p>
   </template>
