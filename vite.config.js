@@ -1,12 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// `base` matches where GitHub Pages actually serves the site: the default
-// https://<user>.github.io/outil_marie/ URL, which puts the app under the /outil_marie/
-// subpath rather than the domain root. If a custom domain is set up later (CNAME), this must
-// go back to "/".
+// Relative `base`: the built index.html loads its scripts and styles relative to itself, so the
+// same build works wherever it is served — at the root of Firebase Hosting
+// (https://outil-marie.web.app/) or under a GitHub Pages sub-path
+// (https://<user>.github.io/<repo>/). The app has no client-side router, so relative paths are
+// safe. The old absolute "/outil_marie/" only matched a repo of that name and broke elsewhere.
 export default defineConfig({
-  base: "/outil_marie/",
+  base: "./",
   plugins: [react()],
   build: {
     rollupOptions: {

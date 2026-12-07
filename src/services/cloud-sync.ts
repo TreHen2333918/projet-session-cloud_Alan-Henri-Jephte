@@ -5,14 +5,17 @@
  * Firestore model:
  *   activities/{activityId}  one document per activity
  *   settings/main            the shared configuration (rooms, staff, services, accounts, taxes...)
- * Each document stores its record as a JSON string ("json" field) plus a few readable fields for
- * the Firebase console (name, date, state, who changed it and when). Storing JSON sidesteps
- * Firestore's data-shape limits (no nested arrays, no `undefined`, field-name restrictions) for
- * records that were designed as plain JS objects.
+ *   recon_decisions/{key}    GL reconciliation lines marked validated/ignored by hand (key =
+ *                            "account_code||reference", URI-encoded), so the whole team sees them
+ * Activity and settings documents store their record as a JSON string ("json" field) plus a few
+ * readable fields for the Firebase console (name, date, state, who changed it and when). Storing
+ * JSON sidesteps Firestore's data-shape limits (no nested arrays, no `undefined`, field-name
+ * restrictions) for records that were designed as plain JS objects. Decisions are small and flat,
+ * so they are stored as plain fields.
  *
  * Stays per user/device (never sent): theme, backup reminder settings, favorites and the selected
- * period — personal preferences, not team data. Version history and reconciliation decisions also
- * stay in this browser's IndexedDB for now.
+ * period — personal preferences, not team data. The activity version history also stays in this
+ * browser's IndexedDB. The imported GL file itself is never sent: each person imports it.
  *
  * How changes flow:
  *   - Out: saveDatabase() (state.ts) calls pushCloudChanges() after every save, through the
@@ -26,8 +29,10 @@
  * Firestore's security rules (firestore.rules) are the real enforcement: only members can read,
  * only "full_access" members can write.
  */
-import { collection, doc, getDoc, getDocs, onSnapshot, serverTimestamp, writeBatch, type DocumentData } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, serverTimestamp, setDoc, writeBatch, type DocumentData } from "firebase/firestore";
 import { getFirestoreDb, getSignedInEmail, getSignedInRole } from "./auth.ts";
+import { reconciliationState, reconcileLedger, setReconDecisionHook, applyRemoteReconDecision } from "./reconciliation.ts";
+import { renderReconciliation } from "../components/reconciliation-mount.ts";
 import { appState, notifyAppStateChange, type AppState } from "../state/store.ts";
 import { DEFAULT_CONFIG } from "../state/config-defaults.ts";
 import {
@@ -37,7 +42,7 @@ import {
   migrateSalariesConfig,
   migrateServicesConfig
 } from "../state/migrations.ts";
-import { saveAppStateToDb, saveSafetyBackupToDb } from "../state/db.ts";
+import { saveAppStateToDb, saveSafetyBackupToDb, getReconDecisionsFromDb, saveReconDecisionToDb, deleteReconDecisionFromDb } from "../state/db.ts";
 import { setAfterSaveHook } from "../state/state.ts";
 import { activitiesState } from "../activities-dom/activities-table-state.ts";
 import { logError } from "../utils/logger.ts";
@@ -46,6 +51,10 @@ import type { Activity } from "../types/activity.ts";
 
 const ACTIVITIES = "activities";
 const SETTINGS_DOC = ["settings", "main"] as const;
+const RECON_DECISIONS = "recon_decisions";
+// Set once this browser's reconciliation decisions have been merged with the team's (see
+// syncReconDecisionsAtStart).
+const RECON_SHARED_FLAG = "outil_marie_recon_decisions_shared";
 // Firestore allows at most 500 writes per batch.
 const BATCH_LIMIT = 450;
 // Settings that belong to this device/user, not to the team.
@@ -201,6 +210,25 @@ function listenForRemoteChanges() {
     },
     e => logError("cloud-sync", "écoute de la configuration", e)
   );
+
+  onSnapshot(
+    collection(db, RECON_DECISIONS),
+    snap => {
+      let changed = false;
+      snap.docChanges().forEach(change => {
+        if (change.doc.metadata.hasPendingWrites) return;
+        const decision = decisionFromDoc(change.doc.data());
+        if (!decision) return;
+        if (applyRemoteReconDecision(decision.key, change.type === "removed" ? null : decision)) changed = true;
+      });
+      if (!changed) return;
+      // Re-run the matching so the reconciliation table and the dashboard counts reflect it.
+      if (reconciliationState.ledgerTransactions.length > 0) reconcileLedger();
+      renderReconciliation();
+      notifyAppStateChange();
+    },
+    e => logError("cloud-sync", "écoute des décisions de rapprochement", e)
+  );
 }
 
 // --- Sending local changes ---
@@ -267,17 +295,105 @@ export function pushCloudChanges(): void {
         // Forget what this batch claimed to have synced, so the next save retries it.
         touchedIds.forEach(id => syncedActivities.delete(id));
         if (settingsTouched) syncedSettings = null;
-        if (!failureToastShown) {
-          failureToastShown = true;
-          showToast(
-            e?.code === "permission-denied"
-              ? "Vos droits ne permettent pas de modifier les données partagées. Vos modifications restent sur cet ordinateur seulement."
-              : "Les modifications n'ont pas pu être envoyées à l'équipe. Elles sont conservées et seront renvoyées au prochain enregistrement.",
-            "error",
-            10000
-          );
-        }
+        reportSendFailure(e);
       });
+  }
+}
+
+function reportSendFailure(e: any) {
+  if (failureToastShown) return;
+  failureToastShown = true;
+  showToast(
+    e?.code === "permission-denied"
+      ? "Vos droits ne permettent pas de modifier les données partagées. Vos modifications restent sur cet ordinateur seulement."
+      : "Les modifications n'ont pas pu être envoyées à l'équipe. Elles sont conservées et seront renvoyées au prochain enregistrement.",
+    "error",
+    10000
+  );
+}
+
+// --- GL reconciliation decisions ---
+
+function reconDocRef(key: string) {
+  // A key holds an account code and a reference; encoding keeps any "/" out of the document id.
+  return doc(getFirestoreDb(), RECON_DECISIONS, encodeURIComponent(key));
+}
+
+function reconDocFields(decision: any): DocumentData {
+  return {
+    key: decision.key,
+    status: decision.status,
+    note: decision.note || "",
+    timestamp: decision.timestamp || "",
+    updated_at: serverTimestamp(),
+    updated_by: getSignedInEmail() || ""
+  };
+}
+
+function decisionFromDoc(data: DocumentData): any | null {
+  if (typeof data.key !== "string" || typeof data.status !== "string" || !data.status) return null;
+  return { key: data.key, status: data.status, note: data.note || "", timestamp: data.timestamp || "" };
+}
+
+// Sends one decision change (null = cleared) as soon as it is made. Registered with
+// reconciliation.ts's setReconDecisionHook by startCloudSync.
+function pushReconDecision(key: string, decision: any | null): void {
+  if (!active || !canWrite()) return;
+  const write = decision ? setDoc(reconDocRef(key), reconDocFields(decision)) : deleteDoc(reconDocRef(key));
+  write.catch(e => {
+    logError("cloud-sync", "envoi d'une décision de rapprochement", e);
+    reportSendFailure(e);
+  });
+}
+
+/**
+ * Makes this browser's copy of the decisions match the team's, before the app loads them from
+ * IndexedDB. The first time on a browser, decisions made here before they were shared are sent to
+ * the team instead of dropped; after that, the team's list is the reference (a decision missing
+ * from it was cleared by a teammate).
+ */
+async function syncReconDecisionsAtStart(): Promise<void> {
+  try {
+    const [snap, local] = await Promise.all([getDocs(collection(getFirestoreDb(), RECON_DECISIONS)), getReconDecisionsFromDb()]);
+    const shared = new Map<string, any>();
+    snap.forEach(d => {
+      const decision = decisionFromDoc(d.data());
+      if (decision) shared.set(decision.key, decision);
+    });
+    let firstTime = true;
+    try {
+      firstTime = !localStorage.getItem(RECON_SHARED_FLAG);
+    } catch {
+      // Storage unavailable: treat as first time, which never deletes anything.
+    }
+
+    const toSend: any[] = [];
+    for (const decision of shared.values()) await saveReconDecisionToDb(decision);
+    for (const decision of local) {
+      if (shared.has(decision.key)) continue;
+      if (firstTime) {
+        if (canWrite()) toSend.push(decision);
+      } else {
+        await deleteReconDecisionFromDb(decision.key);
+      }
+    }
+
+    for (let i = 0; i < toSend.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(getFirestoreDb());
+      toSend.slice(i, i + BATCH_LIMIT).forEach(decision => batch.set(reconDocRef(decision.key), reconDocFields(decision)));
+      batch.commit().catch(e => {
+        logError("cloud-sync", "envoi des décisions de rapprochement existantes", e);
+        reportSendFailure(e);
+      });
+    }
+
+    try {
+      localStorage.setItem(RECON_SHARED_FLAG, new Date().toISOString());
+    } catch {
+      // Not critical: the next start merges again instead of mirroring.
+    }
+  } catch (e) {
+    logError("cloud-sync", "synchronisation des décisions de rapprochement", e);
   }
 }
 
@@ -299,6 +415,7 @@ export type CloudStartResult =
  */
 export async function startCloudSync(): Promise<CloudStartResult> {
   setAfterSaveHook(pushCloudChanges);
+  setReconDecisionHook(pushReconDecision);
   const db = getFirestoreDb();
   const [activitiesSnap, settingsSnap] = await Promise.all([getDocs(collection(db, ACTIVITIES)), getDoc(doc(db, ...SETTINGS_DOC))]);
   const cloudIsEmpty = activitiesSnap.empty && !settingsSnap.exists();
@@ -343,6 +460,8 @@ export async function startCloudSync(): Promise<CloudStartResult> {
     appState.activities = activities;
     appState.favorites = (appState.favorites || []).filter(id => activities.some(a => a.id === id && !a.deleted));
     active = true;
+    // Before App mounts: it loads the decisions from IndexedDB (initReconciliationHandlers).
+    await syncReconDecisionsAtStart();
     // Mirror the team's data into this browser's IndexedDB right away, so the backup features
     // (exports, copies de sécurité, cross-tab sync) see the same data the screen shows.
     try {
@@ -362,6 +481,8 @@ export async function startCloudSync(): Promise<CloudStartResult> {
 export function confirmInitialUpload(): void {
   active = true;
   pushCloudChanges();
+  // Sends this browser's reconciliation decisions too (the team has none yet).
+  void syncReconDecisionsAtStart();
   listenForRemoteChanges();
 }
 

@@ -14,6 +14,8 @@ import {
   reconciliationState,
   loadReconDecisions,
   setReconDecision,
+  setReconDecisionHook,
+  applyRemoteReconDecision,
   getReconciliationIssuesByActivity
 } from "../src/services/reconciliation.ts";
 import { appState } from "../src/state/state.ts";
@@ -596,6 +598,46 @@ test("setReconDecision is a no-op when called with an empty key", async () => {
     await setReconDecision("", "validated");
     assert.deepEqual(reconciliationState.decisions, {});
   } finally {
+    reconciliationState.decisions = prevDecisions;
+  }
+});
+
+test("setReconDecision hands every change to the team-sharing hook", async () => {
+  const prevDecisions = reconciliationState.decisions;
+  const shared: Array<[string, string | null]> = [];
+  setReconDecisionHook((key, decision) => shared.push([key, decision ? decision.status : null]));
+  try {
+    reconciliationState.decisions = {};
+    await setReconDecision("892-1||RI002", "ignored");
+    await setReconDecision("892-1||RI002", "");
+    assert.deepEqual(shared, [
+      ["892-1||RI002", "ignored"],
+      ["892-1||RI002", null]
+    ]);
+  } finally {
+    setReconDecisionHook(null);
+    reconciliationState.decisions = prevDecisions;
+  }
+});
+
+test("a decision received from a teammate updates memory and IndexedDB without being sent back", async () => {
+  const prevDecisions = reconciliationState.decisions;
+  let sentBack = false;
+  setReconDecisionHook(() => (sentBack = true));
+  try {
+    reconciliationState.decisions = {};
+    const decision = { key: "892-1||RI003", status: "validated", note: "", timestamp: "" };
+    assert.equal(applyRemoteReconDecision(decision.key, decision), true);
+    assert.equal(applyRemoteReconDecision(decision.key, { ...decision }), false); // same decision again: no change
+    await new Promise(r => setTimeout(r, 20)); // let the IndexedDB write finish
+    await loadReconDecisions();
+    assert.equal(reconciliationState.decisions["892-1||RI003"].status, "validated");
+
+    assert.equal(applyRemoteReconDecision(decision.key, null), true);
+    assert.equal(reconciliationState.decisions["892-1||RI003"], undefined);
+    assert.equal(sentBack, false);
+  } finally {
+    setReconDecisionHook(null);
     reconciliationState.decisions = prevDecisions;
   }
 });
