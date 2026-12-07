@@ -39,12 +39,12 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.membres
     where uid = (auth.jwt() ->> 'sub') and role = 'full_access'
   );
-$;
+$$;
 grant execute on function public.est_membre() to anon, authenticated;
 
 -- 3) Règles d'accès. La condition est répétée dans chaque règle :
